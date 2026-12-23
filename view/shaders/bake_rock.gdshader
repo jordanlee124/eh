@@ -5,6 +5,7 @@ render_mode unshaded, blend_disabled;
 
 uniform vec3 offset;
 // 0: height, fine grain, cloud, cracks. 1: slope of the land (rg), slope of the craters (ba).
+// 2, only for worlds that may come alive: dryness, rivers, patches, and a second set of patches.
 uniform int layer = 0;
 
 float land(vec3 q) {
@@ -47,6 +48,15 @@ void fragment() {
 		float cloud = fbm((q + swirl * 0.7) * vec3(1.9, 3.6, 1.9) + 70.0, 6);
 		float crack = abs(fbm(q * 2.6 + swirl * 0.4 + 5.0, 5));
 		COLOR = vec4(h * 0.7 + 0.5, fine * 0.7 + 0.5, cloud * 0.7 + 0.5, crack * 2.0);
+	} else if (layer == 2) {
+		float dryness = fbm(q * 1.3 + 55.0, 4);
+		vec3 bend = vec3(noise3(q * 5.0 + 3.0), noise3(q * 5.0 + 13.0), noise3(q * 5.0 + 23.0)) * 0.22;
+		// Rivers run along the creases of a rough surface, big ones first, then what feeds them.
+		float main = abs(fbm(q * 1.9 + bend + 33.0, 3));
+		float feeder = abs(fbm(q * 5.6 + bend * 1.6 + 63.0, 3));
+		float river = max(exp(-pow(main / 0.016, 2.0)), 0.60 * exp(-pow(feeder / 0.022, 2.0)) * smoothstep(0.17, 0.03, main));
+		river *= smoothstep(-0.12, 0.10, noise3(q * 2.7 + 110.0)); // broken up, or they would close into rings
+		COLOR = vec4(dryness * 0.7 + 0.5, river, fbm(q * 3.1 + 80.0, 5) * 0.7 + 0.5, fbm(q * 2.2 + bend + 90.0, 4) * 0.7 + 0.5);
 	} else {
 		vec3 east = normalize(vec3(cos(lon), 0.0, -sin(lon)));
 		vec3 north = cross(n, east);

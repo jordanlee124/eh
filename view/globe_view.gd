@@ -1,6 +1,6 @@
 class_name GlobeView
 extends Node3D
-## One planet or moon: globe, air, ring, and the speck of light it is from far away.
+## One giant or moon: globe, air, ring, and the speck of light it is from far away. LivingGlobe adds what solid planets need.
 
 const WORLD := preload("res://view/shaders/world.gdshader")
 const GAS := preload("res://view/shaders/gas.gdshader")
@@ -44,7 +44,7 @@ static func ball() -> SphereMesh:
 func setup(with_look: WorldLook, painter: Painter, width: int) -> void:
 	look = with_look
 	add_child(_axis)
-	_skin.shader = GAS if look.gas else WORLD
+	_skin.shader = _skin_shader()
 	_globe.mesh = ball()
 	_globe.material_override = _skin
 	_axis.add_child(_globe)
@@ -67,7 +67,15 @@ func repaint(painter: Painter, width: int) -> void:
 	if width == 0:
 		painter.paint_small(look.noise_seed, _on_painted)
 	else:
-		painter.paint(look.noise_seed + Painter.POOL, look.gas, width, _on_painted)
+		painter.paint(look.noise_seed + Painter.POOL, _picture(), width, _on_painted)
+
+
+func _skin_shader() -> Shader:
+	return GAS if look.gas else WORLD
+
+
+func _picture() -> Painter.Picture:
+	return Painter.Picture.GAS if look.gas else Painter.Picture.ROCK
 
 
 func _on_painted(textures: Array[Texture2D]) -> void:
@@ -86,7 +94,7 @@ func refresh() -> void:
 		for part: String in ["dark_color", "mid_color", "pale_color", "storm_color", "air_color", "storm"]:
 			_skin.set_shader_parameter(part, look.get(part))
 	else:
-		for part: String in ["heat", "water", "ice", "air", "dust", "volcanoes", "low_color", "high_color", "sea_color", "air_color"]:
+		for part: String in ["heat", "ice", "dust", "low_color", "high_color"]:
 			_skin.set_shader_parameter(part, look.get(part))
 	_air_paint.set_shader_parameter("air_color", look.air_color)
 	_air_paint.set_shader_parameter("amount", 0.55 if look.gas else look.air)
@@ -149,8 +157,6 @@ func animate(seconds: float, star_color: Color, star_light: float, blockers: Arr
 	_air_paint.set_shader_parameter("radius", size())
 	if look.gas:
 		_skin.set_shader_parameter("flow", fmod(seconds / 90.0, 1.0))
-	else:
-		_skin.set_shader_parameter("cloud_turn", fmod(seconds / CLOUD_SECONDS, 1.0))
 
 
 ## From far off a world is too small to see, so it gets a soft point of light instead.
@@ -181,18 +187,24 @@ func show_scars(scars: Array[Scar], seconds: float) -> void:
 		return
 	var places: Array[Vector4] = []
 	var glows: Array[float] = []
+	var lavas: Array[float] = []
 	for i: int in 6:
 		if i >= scars.size():
 			places.append(Vector4.ZERO)
 			glows.append(0.0)
+			lavas.append(0.0)
 			continue
 		var scar: Scar = scars[scars.size() - 1 - i]
 		var lat: float = deg_to_rad(scar.latitude)
 		var lon: float = deg_to_rad(scar.longitude)
 		places.append(Vector4(sin(lon) * cos(lat), sin(lat), cos(lon) * cos(lat), clampf(scar.size, 0.03, 0.6)))
-		glows.append(exp(-maxf(seconds - scar.step * Clock.STEP_SECONDS, 0.0) / 240.0))
+		# A plain of lava takes far longer to go dark than a crater does.
+		var lava: bool = scar.kind == Scar.Kind.LAVA_FIELD
+		glows.append(exp(-maxf(seconds - scar.step * Clock.STEP_SECONDS, 0.0) / (1800.0 if lava else 240.0)))
+		lavas.append(1.0 if lava else 0.0)
 	_skin.set_shader_parameter("scars", places)
 	_skin.set_shader_parameter("scar_glow", glows)
+	_skin.set_shader_parameter("scar_lava", lavas)
 
 
 static func annulus(inner: float, outer: float, sides: int) -> ArrayMesh:

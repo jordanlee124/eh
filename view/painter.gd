@@ -6,6 +6,11 @@ extends Node
 const ROCK := preload("res://view/shaders/bake_rock.gdshader")
 const GAS := preload("res://view/shaders/bake_gas.gdshader")
 
+## What a picture is of. A living world needs one more layer, for rivers, deserts and where life takes hold.
+enum Picture { ROCK, GAS, LIVING }
+
+const LAYERS: Dictionary[Picture, int] = {Picture.ROCK: 2, Picture.GAS: 1, Picture.LIVING: 3}
+
 static var _cloud: ImageTexture
 
 ## Small bodies share a handful of pictures, kept here. Nobody will see them up close.
@@ -31,18 +36,26 @@ static func cloud() -> ImageTexture:
 	return _cloud
 
 
+static var light_load: bool = OS.has_feature("web")
+
+
 static func wide() -> int:
-	return 1024 if OS.has_feature("web") else 2048
+	return 1024 if light_load else 2048
+
+
+## For the one living world that is being looked at closely.
+static func close_up() -> int:
+	return 2048
 
 
 ## For the dozens of small bodies that will mostly be gone within the hour.
 func paint_small(noise_seed: int, done: Callable) -> void:
-	paint(posmod(noise_seed, POOL), false, 512, done)
+	paint(posmod(noise_seed, POOL), Picture.ROCK, 512, done)
 
 
-## Calls done(textures) when ready: two textures for rock, one for gas.
-func paint(noise_seed: int, gas: bool, width: int, done: Callable) -> void:
-	_queue.append({"seed": noise_seed, "gas": gas, "width": width, "done": done})
+## Calls done(textures) when ready, with one texture for each layer.
+func paint(noise_seed: int, picture: Picture, width: int, done: Callable) -> void:
+	_queue.append({"seed": noise_seed, "picture": picture, "width": width, "done": done})
 	if not _busy:
 		_work()
 
@@ -56,11 +69,11 @@ func _work() -> void:
 	while not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
 		var textures: Array[Texture2D] = []
-		var shared: bool = job.seed < POOL and not job.gas
+		var shared: bool = job.seed < POOL and job.picture == Picture.ROCK
 		if shared and _pool.has(job.seed):
 			textures = _pool[job.seed]
 		else:
-			for layer: int in (1 if job.gas else 2):
+			for layer: int in LAYERS[job.picture]:
 				textures.append(await _bake(job, layer))
 			if shared:
 				_pool[job.seed] = textures
@@ -78,11 +91,11 @@ func _bake(job: Dictionary, layer: int) -> Texture2D:
 	board.disable_3d = true
 	board.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var paint_with := ShaderMaterial.new()
-	paint_with.shader = GAS if job.gas else ROCK
+	paint_with.shader = GAS if job.picture == Picture.GAS else ROCK
 	var luck := RandomNumberGenerator.new()
 	luck.seed = job.seed
 	paint_with.set_shader_parameter("offset", Vector3(luck.randf(), luck.randf(), luck.randf()) * 60.0)
-	if job.gas:
+	if job.picture == Picture.GAS:
 		paint_with.set_shader_parameter("bands", luck.randf_range(4.5, 8.0))
 	else:
 		paint_with.set_shader_parameter("layer", layer)

@@ -11,6 +11,9 @@ const EASE_SECONDS := 6.0
 const WATCH_AHEAD := 45.0
 const REST_BETWEEN_WATCHES := 40.0
 const BURSTS: Array[String] = ["clumps_collide", "great_impact", "comet_strikes", "rock_strikes", "moon_breaks"]
+## Changes to a whole world that are worth turning to look at.
+const NEWS: Array[String] = ["oceans_begin", "world_freezes", "world_thaws", "oceans_boil", "life_begins", "air_clears",
+	"life_moves_ashore", "animals_appear", "life_dies_back", "life_recovers", "life_ends", "lava_floods"]
 
 var universe: Universe
 var star: StarView = StarView.new()
@@ -28,6 +31,7 @@ var _bursts: Array[BurstView] = []
 var _loose: Swarm
 var _belts: Dictionary[int, Swarm] = {}
 var _watched: int = -1
+var _sharp: DrawnBody ## the one world painted finely, because someone chose it
 var _last_watch: float = -1000.0
 
 
@@ -71,6 +75,7 @@ func draw_at(now: float) -> void:
 	_draw(delta)
 	rig.animate(delta)
 	_dim_trails()
+	_sharpen()
 	for drawn: DrawnBody in _drawn.values():
 		drawn.globe.set_speck(rig.position, rig.pixel_angle(), _lamp())
 
@@ -133,6 +138,19 @@ func is_cloud() -> bool:
 	return universe.clock.era() == Clock.Era.CLOUD
 
 
+## The world someone is visiting gets a finer picture. Only one has it at a time, to spare small devices.
+func _sharpen() -> void:
+	var chosen: DrawnBody = null
+	if rig.hands_on() and rig.shot.subject:
+		chosen = _drawn.get(id_of(rig.shot.subject))
+	if chosen == null or chosen == _sharp:
+		return
+	if is_instance_valid(_sharp):
+		_sharp.set_sharp(false)
+	_sharp = chosen
+	_sharp.set_sharp(true)
+
+
 # --- keeping up with the rules ---
 
 func _rebuild() -> void:
@@ -171,7 +189,7 @@ func _on_body_added(body: CelestialBody) -> void:
 	elif body is Planet or body is Moon:
 		var drawn := DrawnBody.new()
 		add_child(drawn)
-		drawn.setup(body, _painter)
+		drawn.setup(body, universe, _painter)
 		_drawn[body.id] = drawn
 
 
@@ -189,10 +207,14 @@ func _forget(id: int) -> void:
 
 
 func _on_recorded(entry: LogEntry) -> void:
-	if not entry.kind in BURSTS or entry.body_ids.is_empty():
+	if entry.body_ids.is_empty():
 		return
 	var struck: GlobeView = globe(entry.body_ids[0])
 	if struck == null:
+		return
+	if entry.kind in NEWS and struck.painted:
+		rig.witness(struck)
+	if not entry.kind in BURSTS:
 		return
 	var burst := BurstView.new()
 	burst.size = struck.look.radius * (0.35 + 0.35 * entry.weight)
@@ -328,7 +350,7 @@ func _blockers(drawn: DrawnBody) -> Array[Vector4]:
 func _dim_trails() -> void:
 	var away: float = smoothstep(5.0, 15.0, rig.position.distance_to(rig.shot.focus()))
 	for drawn: DrawnBody in _drawn.values():
-		drawn.draw_trail(universe, seconds, away * _lamp())
+		drawn.draw_trail(seconds, away * _lamp())
 
 
 func _lanes() -> Array[Vector4]:
