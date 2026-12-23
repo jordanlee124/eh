@@ -33,7 +33,9 @@ func _ready() -> void:
 	view.body_tapped.connect(panel.select)
 	panel.body_chosen.connect(view.focus_on)
 	panel.universe_opened.connect(_switch_to)
-	var kept: Universe = saves.load_universe()
+	var kept: Universe = _asked_for()
+	if kept == null:
+		kept = saves.load_universe()
 	if kept == null:
 		kept = Universe.begin(_new_seed())
 		saves.start_from_now(kept)
@@ -98,6 +100,20 @@ func _save() -> void:
 	if universe and not _catching_up:
 		_since_save = 0.0
 		saves.save(universe)
+
+
+## For trying things out: "--try 42 5000" starts universe 42 at step 5000, in place of the one saved.
+func _asked_for() -> Universe:
+	var options: PackedStringArray = OS.get_cmdline_user_args()
+	var at: int = options.find("--try")
+	if at < 0 or options.size() < at + 3:
+		return null
+	saves = SaveGame.new("user://trial")
+	panel.save_game = saves
+	var asked: Universe = Universe.begin(int(options[at + 1]))
+	asked.jump(int(options[at + 2]))
+	saves.start_from_now(asked)
+	return asked
 
 
 func _new_seed() -> int:

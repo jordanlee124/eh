@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>A universe that grows</title>
+<meta name="claude:search" content="A small universe to leave running. A dust cloud falls into a star, clumps collide until a few planets and moons remain, and a written log says what happened and why. Tap a world for its story, rename it, or send one comet a day. An idle planetarium game, solar system simulator, screensaver.">
 <style>
 html,body{margin:0;height:100%;background:#000;color:#cfd3e6;overflow:hidden;touch-action:none;font:17px/1.45 -apple-system,system-ui,sans-serif}
 #canvas{display:block;outline:none}
@@ -36,7 +37,9 @@ $('canvas').addEventListener('webglcontextlost',()=>fail('The graphics stopped. 
 if(missing.length)fail('This browser is missing something the game needs: '+missing.join(', '));
 else{
   const engine=new Engine({...config,onProgress(now,total){$('fill').style.width=Math.min(100,now/(total||32e6)*100)+'%'}});
-  const extra=location.hash==='#digest'?['--','--digest']:[];
+  // index.html#digest and index.html#try=42,5000 are for testing.
+  const [,seed,step]=location.hash.match(/^#try=(\d+),(\d+)$/)||[];
+  const extra=location.hash==='#digest'?['--','--digest']:seed?['--','--try',seed,step]:[];
   engine.init(config.executable)
     .then(()=>engine.preloadFile(Uint8Array.from(atob(window.GAME_PACK),c=>c.charCodeAt(0)).buffer,'index.pck'))
     .then(()=>engine.start({args:['--main-pack','index.pck',...extra]}))
