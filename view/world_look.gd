@@ -4,7 +4,8 @@ extends RefCounted
 
 ## These slide from one step to the next. Everything else stays put for a world's whole life.
 const EASED: Array[String] = ["radius", "heat", "water", "ice", "air", "dust", "volcanoes", "storm", "ring_amount",
-	"low_color", "high_color", "sea_color", "air_color"]
+	"haze", "clouds", "storms", "microbes", "plants", "animals", "withered", "aurora",
+	"low_color", "high_color", "sea_color", "air_color", "microbe_color", "microbe_other", "leaf_color", "grass_color", "aurora_color"]
 const GIANTS: Array = [
 	["8a5a3c", "c9a077", "efe0c6", "c4603c"], ["7d6a4a", "cdb684", "f1e6c4", "b98a4a"],
 	["6a4a5c", "b48a92", "e6cdc4", "8a4a5a"], ["4d6a62", "8fae98", "d8e0c4", "c9905a"],
@@ -30,10 +31,23 @@ var dust: float = 0.0
 var volcanoes: float = 0.0
 var storm: float = 0.0
 var ring_amount: float = 0.0
+var haze: float = 0.0
+var clouds: float = 0.0
+var storms: float = 0.0
+var microbes: float = 0.0
+var plants: float = 0.0
+var animals: float = 0.0
+var withered: float = 0.0
+var aurora: float = 0.0
 var low_color: Color = Color(0.30, 0.26, 0.24)
 var high_color: Color = Color(0.60, 0.54, 0.48)
 var sea_color: Color = Color(0.05, 0.17, 0.30)
 var air_color: Color = Color(0.40, 0.62, 0.95)
+var microbe_color: Color = Color("b04a2c")
+var microbe_other: Color = Color("7e4a7a")
+var leaf_color: Color = Color("234d26")
+var grass_color: Color = Color("75823c")
+var aurora_color: Color = Color(0.20, 1.0, 0.45)
 var dark_color: Color = Color(0.55, 0.36, 0.24)
 var mid_color: Color = Color(0.80, 0.64, 0.47)
 var pale_color: Color = Color(0.94, 0.88, 0.78)

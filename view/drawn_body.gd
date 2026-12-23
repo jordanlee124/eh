@@ -33,10 +33,10 @@ func setup(for_body: CelestialBody, painter: Painter) -> void:
 func _make_globe() -> void:
 	if globe:
 		globe.queue_free()
-	globe = GlobeView.new()
+	var look: WorldLook = _wanted()
+	globe = LivingGlobe.new() if body is Planet and not look.gas else GlobeView.new()
 	globe.body_id = body.id
 	add_child(globe)
-	var look: WorldLook = _wanted()
 	_own_picture = _deserves_picture(look)
 	globe.setup(look, _painter, _width() if _own_picture else 0)
 	if body is Planet:
