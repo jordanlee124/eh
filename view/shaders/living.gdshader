@@ -55,6 +55,12 @@ vec2 map_of(vec3 n) {
 	return vec2(atan(n.x, n.z) / 6.2831853, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.14159265);
 }
 
+// Lays the map over the globe many times. The map smears at its poles, so only its middle half is used,
+// folded back and forth to hide the joins.
+vec2 repeated(vec2 at, float times) {
+	return vec2(at.x * times, 0.25 + 0.5 * abs(fract(at.y * times) * 2.0 - 1.0));
+}
+
 float cloud_part(vec2 at) {
 	return (texture(relief, at).b - 0.5) / 0.7;
 }
@@ -69,7 +75,7 @@ void fragment() {
 	vec4 c = texture(country, UV);
 	// The map is pinched toward the poles, so the finer grain stops short of them.
 	float near_grain = close * smoothstep(0.86, 0.60, abs(n.y));
-	float detail = near_grain > 0.01 ? (texture(relief, UV * vec2(9.0, 9.0)).g - 0.5) / 0.7 * near_grain : 0.0;
+	float detail = near_grain > 0.01 ? (texture(relief, repeated(UV, 9.0)).g - 0.5) / 0.7 * near_grain : 0.0;
 	float fine = (r.g - 0.5) / 0.7 + detail * 0.45;
 	float h = (r.r - 0.5) / 0.7 + detail * 0.022;
 
@@ -106,7 +112,7 @@ void fragment() {
 	float grown = smoothstep(0.0, 0.20, plants * 1.25 - 0.10 - hard) * smoothstep(0.0, 0.08, plants) * (1.0 - marks.basalt * 0.8);
 	vec3 green = mix(leaf_color, grass_color, smoothstep(0.12, 0.72, dry + fine * 0.35 - river * 0.4)) * (1.0 + fine * 0.5);
 	// Herds: faint paler lines that wander over the grass.
-	float trod = texture(country, UV * vec2(3.0, 3.0) + vec2(herd_walk, herd_walk * 2.0)).a;
+	float trod = texture(country, repeated(UV, 3.0) + vec2(herd_walk, 0.0)).a;
 	float herd = smoothstep(0.022, 0.0, abs(trod - 0.5)) * smoothstep(0.25, 0.6, dry) * animals;
 	green = mix(green, green * 1.5 + vec3(0.05, 0.035, 0.015), herd * 0.55);
 	// Death comes in patches: leaves first turn to straw, then the ground is ash.
