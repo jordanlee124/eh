@@ -231,7 +231,7 @@ func _look_ahead() -> void:
 		return
 	for body: CelestialBody in universe.about_to_happen():
 		var left: float = body.course.to_step * Clock.STEP_SECONDS - seconds
-		if left > WATCH_AHEAD or left < 8.0 or body.id == _watched:
+		if left > WATCH_AHEAD or left < 14.0 or body.id == _watched:
 			continue
 		var subject: GlobeView = globe(body.course.target_id if body.course.end == Course.End.STRIKE else body.id)
 		if subject == null or not _is_notable(body):

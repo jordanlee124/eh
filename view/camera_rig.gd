@@ -22,6 +22,7 @@ var _motion: Vector3 = Vector3.ZERO
 var _gaze: Vector2 = Vector2.ZERO ## yaw and pitch, before the subject is placed off centre
 var _turning: float = NAN ## how far round it has chosen to turn, kept so it never changes its mind
 var _to_star: float = NAN
+var _glances: bool = true
 var _rounding: float = NAN ## the same for its way round the star
 var _travel: float = 1.0
 var _travel_seconds: float = TRAVEL_SECONDS
@@ -64,8 +65,11 @@ func start(next: Shot, journey: float = TRAVEL_SECONDS) -> void:
 	# A big turn takes longer, so that it never feels like one.
 	var star: float = atan2(position.x, position.z)
 	var turn: float = absf(wrapf(star - _gaze.x, -PI, PI)) + absf(wrapf(_gaze_of(next).x - star, -PI, PI))
+	_glances = turn < PI
+	if not _glances:
+		turn = absf(wrapf(_gaze_of(next).x - _gaze.x, -PI, PI))
 	if journey >= TRAVEL_SECONDS:
-		_travel_seconds = journey * (1.0 + 0.55 * turn / PI)
+		_travel_seconds = journey * (1.0 + 0.7 * turn / PI)
 	var id: int = system.id_of(shot.subject)
 	if id >= 0:
 		_recent.append(id)
@@ -139,6 +143,8 @@ func animate(delta: float) -> void:
 		# as the camera passes close by something.
 		# On the way it glances at the star, so a journey never crosses only empty dark.
 		var star: Vector2 = Vector2(atan2(eye.x, eye.z), atan2(-eye.y, Vector2(eye.x, eye.z).length()))
+		if not _glances:
+			star = _gaze # the star is too far round, so go straight there
 		_to_star = _steady(_from_gaze.x, star.x, _to_star)
 		_turning = _steady(_from_gaze.x + _to_star, _gaze.x, _turning)
 		var glance: float = 2.0 * t * (1.0 - t)
@@ -376,7 +382,7 @@ func watch(subject: GlobeView, seconds_until: float, from: Vector3) -> void:
 	next.distance = maxf(subject.look.radius * 9.0, 1.3)
 	next.seconds = seconds_until + 22.0
 	next.fov = 36.0
-	start(next, clampf(seconds_until * 0.7, 6.0, TRAVEL_SECONDS))
+	start(next, clampf(seconds_until * 0.75, 9.0, TRAVEL_SECONDS * 1.6))
 
 
 ## Stands back to see the whole system, for instance as the star lights.
