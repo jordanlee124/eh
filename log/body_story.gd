@@ -1,31 +1,6 @@
 ## What there is to say about a star, a world or a moon, whether or not it is still there.
 class_name BodyStory
-extends RefCounted
-
-const SHOWN: int = 6
-const TRIFLES: Array[String] = ["star_flares", "comet_comes", "clumps_collide", "storm_rises", "storm_ends"]
-
-var id: int = 0
-var title: String = ""
-## What it is now.
-var state: String = ""
-## The one sentence that sums it up. May hold links.
-var line: String = ""
-## Everything that happened to it, oldest first.
-var moments: Array[LogEntry] = []
-## The few that made it what it is, oldest first.
-var chosen: Array[LogEntry] = []
-var unsettled: Array[String] = []
-var _teller: Teller
-
-
-static func of(teller: Teller, body_id: int) -> BodyStory:
-	var story: BodyStory = BodyStory.new()
-	story._teller = teller
-	story.id = body_id
-	story._read()
-	return story
-
+extends Story
 
 func _read() -> void:
 	var universe: Universe = _teller.universe
@@ -34,7 +9,8 @@ func _read() -> void:
 		title = "A nameless clump"
 	for entry: LogEntry in universe.chronicle.about(id):
 		# A comet that arrived is told once, by its strike.
-		if entry.kind != "comet_comes" or _still_coming(entry):
+		# A creature has a story of its own, and the world's life has one that names them all.
+		if not entry.kind.begins_with("species_") and (entry.kind != "comet_comes" or _still_coming(entry)):
 			moments.append(entry)
 	var one: CelestialBody = universe.body(id)
 	if one == null:
@@ -112,6 +88,7 @@ func _read_planet(planet: Planet) -> void:
 		bits.append("%s moon%s" % [Teller.number(moon_count), "" if moon_count == 1 else "s"])
 	state = ", ".join(bits)
 	line = _sum_up(planet)
+	parts = PartStory.of_world(_teller, id)
 
 
 func _place_in_line(planet: Planet) -> String:
@@ -193,59 +170,7 @@ func _read_lost() -> void:
 			line = "What it carried is part of %s now." % by
 
 
-# --- What matters -----------------------------------------------------------
-
-## The beginning, the turning points and the latest thing.
-func _choose() -> void:
-	if moments.size() <= SHOWN:
-		chosen = moments.duplicate()
-		return
-	var scores: Array[Array] = []
-	for i: int in moments.size():
-		var entry: LogEntry = moments[i]
-		var score: float = _teller.matter(entry) * 10.0 + 3.0 * float(i) / float(moments.size())
-		if entry.body_ids[0] != id:
-			score -= 4.0
-		if entry.facts.get("sent", false):
-			score += 14.0
-		if not _teller.came_of(entry).is_empty():
-			score += 5.0
-		if entry.kind == "great_impact" and _teller.universe.name_of(entry.body_ids[1]) != "":
-			score += 12.0
-		if TRIFLES.has(entry.kind):
-			score -= 9.0
-		if i == 0:
-			score += 9.0
-		if i == moments.size() - 1:
-			score += 9.0
-		scores.append([score, i])
-	scores.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
-	var kept: Array[int] = []
-	var kinds: Dictionary[String, int] = {}
-	for pair: Array in scores:
-		var kind: String = moments[pair[1]].kind
-		if kept.size() < SHOWN and kinds.get(kind, 0) < 2:
-			kept.append(pair[1])
-			kinds[kind] = kinds.get(kind, 0) + 1
-	kept.sort()
-	for i: int in kept:
-		chosen.append(moments[i])
-
-
-func _count(kind: String) -> int:
-	var count: int = 0
-	for entry: LogEntry in moments:
-		if entry.kind == kind and entry.body_ids[0] == id:
-			count += 1
-	return count
-
-
-func _last(kind: String) -> LogEntry:
-	for i: int in range(moments.size() - 1, -1, -1):
-		if moments[i].kind == kind:
-			return moments[i]
-	return null
-
+# --- Counting ---------------------------------------------------------------
 
 func _named_worlds_taken() -> Array[String]:
 	var found: Array[String] = []
