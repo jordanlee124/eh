@@ -32,6 +32,7 @@ func _ready() -> void:
 	layer.add_child(panel)
 	view.body_tapped.connect(panel.select)
 	panel.body_chosen.connect(view.focus_on)
+	panel.covered.connect(view.set_covered)
 	panel.universe_opened.connect(_switch_to)
 	var kept: Universe = _asked_for()
 	if kept == null:
