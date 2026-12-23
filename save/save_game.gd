@@ -75,6 +75,7 @@ func _to_data(universe: Universe) -> Dictionary:
 		"began": _began, "state": universe.save_state(),
 		# Enough to build it again by Universe.replay, should the state ever be unreadable.
 		"seed": universe.seed, "first": universe.first, "step": universe.clock.step, "rules": universe.rules_version,
+		"life_from": universe.life_from,
 	}
 
 

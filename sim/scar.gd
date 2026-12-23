@@ -2,6 +2,9 @@
 class_name Scar
 extends Stateful
 
+enum Kind { CRATER, LAVA_FIELD }
+
+var kind: Kind = Kind.CRATER
 ## Degrees.
 var latitude: float = 0.0
 var longitude: float = 0.0

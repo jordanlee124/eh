@@ -37,6 +37,19 @@ var storm: float = 0.0
 var axis: float = 0.0
 ## Real seconds for one turn, slowed for the eye.
 var spin_seconds: float = 60.0
+## Brown haze from before there was oxygen, 0 to 1.
+var haze: float = 0.0
+## 0 is none, 1 is a clear blue sky.
+var oxygen: float = 0.0
+## How overcast it is, 0 to 1.
+var clouds: float = 0.0
+## How rough the weather is, 0 to 1. On a dry world with air this is blowing dust.
+var weather: float = 0.0
+## The shield that turns the star's flares into auroras, 0 to 1.
+var magnetism: float = 0.0
+## Degrees added to the heat by slow swings in climate. Below zero in an ice age.
+var warmth: float = 0.0
+var biosphere: Biosphere = Biosphere.new()
 var scars: Array[Scar] = []
 ## For each quality, the log entry that last changed it. Later entries name these as causes.
 var marks: Dictionary[String, int] = {}

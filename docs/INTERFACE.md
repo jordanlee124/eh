@@ -13,10 +13,11 @@ Nothing that draws may change the rules, and the rules never look at the camera 
 
 ## Reading a universe
 
-`Universe` (`sim/universe.gd`) has `clock`, `star`, `disc`, `planets`, `moons`, `comets`, `belts` and `chronicle`.
+`Universe` (`sim/universe.gd`) has `clock`, `star`, `disc`, `planets`, `moons`, `comets`, `belts`, `species` and `chronicle`.
 The fields of each are described in its own file. Treat them all as read-only.
 
 - `planets` holds clumps as well. `worlds()` gives only named ones (`is_world`).
+- `species_of(planet_id)` gives the named creatures living there now.
 - `body(id)` finds a living body. `name_of(id)` also works for lost ones.
 - Ids are never reused. `fates[id]` says what became of a lost body: `how`, `by`, `entry`, `step`.
 - Fields change in jumps, once a step (10 real seconds). Views should ease toward them.
@@ -89,12 +90,12 @@ An entry has a `kind`, `body_ids` (main one first), `causes`, a `weight` from 1 
 | `system_settles` | star | `worlds`: count |
 | `crust_cools` | planet | |
 | `comet_comes` | comet, target | `sent`: bool |
-| `comet_strikes` | planet, comet | `sent`, `on`: molten, dry, ocean, frozen, steam or gas; `aimed_at`: id; `water_before`, `water_after` |
+| `comet_strikes` | planet, comet | `sent`, `on`: molten, dry, ocean, frozen, steam or gas; `aimed_at`: id; `water_before`, `water_after`; with life: `life_before`, `life_after` |
 | `comet_passes` | comet | |
 | `oceans_begin` | planet | |
 | `world_freezes`, `world_thaws`, `oceans_boil`, `air_lost` | planet | |
 | `volcanoes_wake` | planet | |
-| `rock_strikes` | planet | `size`: 0 to 1 |
+| `rock_strikes` | planet | `size`: 0 to 1; with life: `life_before`, `life_after` |
 | `moon_caught` | moon, planet | |
 | `moon_breaks` | planet, moon | |
 | `rings_fade` | planet | |
@@ -104,3 +105,42 @@ An entry has a `kind`, `body_ids` (main one first), `causes`, a `weight` from 1 
 | `belt_shatters` | star | `belt`: id |
 | `star_brightens` | star | `brightness` |
 | `edge_reached` | star | |
+| `life_begins` | planet, planet it came from (if any) | `where`: vent, shore, ice, comet or rock (thrown from another living world); `tint` |
+| `air_clears` | planet | |
+| `life_moves_ashore` | planet | `form`; `tides`: bool, a large moon hurried it; `from_stage` |
+| `animals_appear` | planet | `form`: what they live among |
+| `life_dies_back` | planet | `by`: cold, heat, dust, lava, thin_air or poison_air; `lost`: 0 to 1; `left`: seas, deep, shore, land or ice; `stage_before`, `stage_after`, `form_before` |
+| `life_recovers` | planet | `form`; `before`: the old form |
+| `life_ends` | planet | `by`; `stage_before` |
+| `ice_advances`, `ice_retreats` | planet | |
+| `lava_floods` | planet | |
+| `great_storm`, `dust_storm` | planet | |
+| `shield_fails` | planet | |
+| `life_let_in` | star | |
+| `species_appears`, `species_changes`, `species_lost` | planet | Belong to `SpeciesRule`: `species` is its id |
+
+Stage, form and tint facts are the words in `Biosphere.STAGE_NAMES`, `FORM_NAMES` and `TINT_NAMES`.
+`life_before` and `life_after` are `Biosphere.vigour`. `world_freezes` may have `air_clears` as a cause.
+
+## Climate and life
+
+Each `Planet` has `haze`, `oxygen`, `clouds`, `weather`, `magnetism` and `warmth`, and a `biosphere` that is never null.
+On a lifeless world its `stage` is `NONE`. `microbes`, `plants`, `animals` and `withered` are amounts to draw; `form`, `tint` and `hue` say how.
+Only `MOSS`, `FOREST` and `GRASSLAND` cover land. The view decides where the land is.
+`Scar.kind` is a crater or a lava field.
+
+Marks added for causes: `life`, `oxygen`, `plants`, `animals`, `dieback`, `ice_age`, `lava`, `shield`.
+
+Rules run in this order: star, birth, courses, worlds, climate, life, species, then the director.
+`ClimateRule`, `LifeRule` and `SpeciesRule` are `LivingRule`s. Each living world, and `SpeciesRule`, rolls its own dice.
+
+## Universes begun before life
+
+A save made by the first rules has `life_from == -1` and plays on exactly as it would have. The panel may offer to let
+life in, and only the player's yes calls `let_life_in()`. The past stays as recorded; `life_let_in` marks the moment.
+`has_life()` says which rules are running. `tests/old_saves_test.gd` holds this to be true.
+
+## Room for peoples
+
+A civilisation will hang from a planet as `biosphere` does, begin only at `Stage.ANIMALS`, and add its own kinds, rule
+and era. New stages go at the end of the enum. Anything newer than a save must have a default that means "not yet".
