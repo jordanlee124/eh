@@ -7,7 +7,7 @@ func name() -> String:
 
 
 func fit(universe: Universe) -> float:
-	return 0.3 if universe.moons.size() < 14 else 0.0
+	return 0.15 if universe.moons.size() < 14 else 0.0
 
 
 ## It circles backwards, as caught moons often do.

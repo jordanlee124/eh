@@ -8,7 +8,7 @@ func name() -> String:
 
 
 func fit(universe: Universe) -> float:
-	return 0.35 if not universe.belts.is_empty() else 0.0
+	return 0.12 if not universe.belts.is_empty() else 0.0
 
 
 func happen(universe: Universe) -> void:

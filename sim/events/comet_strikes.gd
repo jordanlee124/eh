@@ -22,7 +22,7 @@ func happen(universe: Universe) -> void:
 			targets.append(planet)
 			var weight: float = 1.0 if planet.is_rock() else 0.6
 			if planet.id == universe.plan.cradle_id:
-				weight = 50.0 if _promised(universe) else 1.0
+				weight = 50.0 if _promised(universe) else 0.4
 			weights.append(weight)
 	var choice: int = universe.dice.pick(weights)
 	if choice >= 0:

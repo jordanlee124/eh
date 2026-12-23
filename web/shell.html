@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>A universe that grows</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#cfd3e6;overflow:hidden;touch-action:none;font:17px/1.45 -apple-system,system-ui,sans-serif}
+#canvas{display:block;outline:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;padding:24px;background:#000}
+#bar{width:220px;height:3px;border-radius:2px;background:#1c1f33;margin:auto;overflow:hidden}
+#fill{height:100%;width:0;background:#f2d9a0}
+[hidden]{display:none!important}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="load"><div id="words" role="status">Loading</div><div id="bar"><div id="fill"></div></div></div>
+<script src="$GODOT_URL"></script>
+<script src="pack.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const fail=t=>{$('load').hidden=false;$('bar').hidden=true;$('words').textContent=t};
+const config=$GODOT_CONFIG;
+const missing=Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+
+// Godot's web version lets the screen sleep, so the page asks for it to stay on.
+let lock=null;
+const awake=async()=>{try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+addEventListener('pointerdown',awake);
+
+$('canvas').addEventListener('webglcontextlost',()=>fail('The graphics stopped. Reload the page to carry on where you were.'));
+if(missing.length)fail('This browser is missing something the game needs: '+missing.join(', '));
+else{
+  const engine=new Engine({...config,onProgress(now,total){$('fill').style.width=Math.min(100,now/(total||32e6)*100)+'%'}});
+  const extra=location.hash==='#digest'?['--','--digest']:[];
+  engine.init(config.executable)
+    .then(()=>engine.preloadFile(Uint8Array.from(atob(window.GAME_PACK),c=>c.charCodeAt(0)).buffer,'index.pck'))
+    .then(()=>engine.start({args:['--main-pack','index.pck',...extra]}))
+    .then(()=>{$('load').hidden=true;awake()},e=>fail('The game could not start. '+(e&&e.message||e)));
+}
+}
+</script>
+</body>
+</html>
