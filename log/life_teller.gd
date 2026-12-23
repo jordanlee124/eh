@@ -209,22 +209,22 @@ static func _dying(t: Teller, entry: LogEntry, who: String) -> String:
 		"cold":
 			said = t.vary(entry, ["the cold takes %s of everything alive on %s." % [_share(lost), who], "winter on %s goes on too long. It takes %s of what lived there." % [who, _share(lost)]])
 		"heat":
-			said = t.vary(entry, ["it is too hot on %s, for too long. That is the end of %s of what lived there." % [who, _share(lost)], "the shallows of %s go sour in the heat, and take %s of all life with them." % [who, _share(lost)]])
+			said = t.vary(entry, ["it is too hot on %s, for too long. That is the end of %s of what lived there." % [who, _share(lost)], "the shallows of %s go sour in the heat, and take %s of the life with them." % [who, _share(lost)]])
 		"dust":
 			if strike:
 				said = t.vary(entry, [
-					"the sky over %s stays dark long after the strike. It costs %s of all life there." % [who, _share(lost)],
+					"the sky over %s stays dark long after the strike. It costs %s of the life there." % [who, _share(lost)],
 					"nothing grows on %s in the dark. %s of what lived there starves." % [who, _share(lost).capitalize()],
 					"dust hides the star from %s, and %s of its life dies waiting for morning." % [who, _share(lost)],
 				])
 			else:
 				said = "dust shuts out the light on %s, and %s of its life goes with it." % [who, _share(lost)]
 		"lava":
-			said = t.vary(entry, ["what the lava on %s does not bury, its smoke does. %s of all life there is gone." % [who, _share(lost).capitalize()], "the rain on %s turns to acid, and %s of what lived there is lost." % [who, _share(lost)]])
+			said = t.vary(entry, ["what the lava on %s does not bury, its smoke does. %s of the life there is gone." % [who, _share(lost).capitalize()], "the rain on %s turns to acid, and %s of what lived there is lost." % [who, _share(lost)]])
 		"thin_air":
 			said = "there is less to breathe on %s every year. %s of its life runs out of it." % [who, _share(lost).capitalize()]
 		"poison_air":
-			said = t.vary(entry, ["the smoke of %s does not blow away. It settles in the low places, and %s of all life there goes quiet." % [who, _share(lost)], "the volcanoes have given %s new air, and it is poison. %s of what lived there is dead of it." % [who, _share(lost).capitalize()], "what comes out of the ground on %s is not fit to breathe. %s of everything there stops breathing." % [who, _share(lost).capitalize()]])
+			said = t.vary(entry, ["the smoke of %s does not blow away. It settles in the low places, and %s of the life there goes quiet." % [who, _share(lost)], "the volcanoes have given %s new air, and it is poison. %s of what lived there is dead of it." % [who, _share(lost).capitalize()], "what comes out of the ground on %s is not fit to breathe. %s of everything there stops breathing." % [who, _share(lost).capitalize()]])
 		_:
 			said = "%s loses %s of everything alive." % [who, _share(lost)]
 	return said + _refuge(facts["left"], lost)
@@ -277,7 +277,7 @@ static func _recovery(t: Teller, entry: LogEntry, who: String) -> String:
 		var there: String = "There are %s in the shallows" % now if now in ["mats", "reefs"] else "There is %s" % now
 		return t.vary(entry, [
 			"%s is coming back to life. %s again." % [who, there],
-			"%s has a colour again, %s, as before." % [who, there],
+			"%s has a colour again. %s, as before." % [who, there],
 			"it takes a very long time, but %s fills up. %s once more." % [who, there],
 		])
 	return t.vary(entry, [
@@ -613,6 +613,8 @@ static func _ending(t: Teller, entry: LogEntry, who: String, world: String, othe
 			return t.vary(entry, [
 				"%s and %s wanted the same food. %s were better at finding it, and %s are gone." % [who, other, t.capital(other), who],
 				"the last of %s dies on %s, with %s eating all around it." % [who, world, other],
+				"%s are one kind too many. %s stay, and they do not." % [who, t.capital(other)],
+				"%s used to be everywhere on %s. So are %s, now, instead." % [who, world, other],
 				"%s do not die of anything. There is just a little less for them each age, and a little more for %s." % [who, other],
 				"there is no room left on %s for %s. %s have it all." % [world, who, t.capital(other)],
 			])
@@ -630,11 +632,17 @@ static func _ending(t: Teller, entry: LogEntry, who: String, world: String, othe
 		"starved":
 			var why: LogEntry = t.causes_of(entry)[0]
 			if why.kind == "species_changes":
-				return "%s could not get through what %s have become, and there was nothing else they knew how to eat. They are gone." % [who, other]
+				return t.vary(entry, [
+					"%s could not get through what %s have become, and there was nothing else they knew how to eat. They are gone." % [who, other],
+					"%s have won. It took ages, but %s have starved in front of them." % [other, who],
+					"%s went on trying to catch %s the old way until there were none of them left to try." % [who, other],
+				])
 			if why.kind == "species_moves":
 				return "%s went where %s could not follow. %s waited for them, and starved." % [other, who, t.capital(who)]
 			return t.vary(entry, [
 				"%s ate nothing but %s. Now that those are gone, so are they." % [who, other],
+				"the last of %s goes looking for %s, and keeps looking." % [who, other],
+				"nobody told %s that there were no more of %s. It took them a while to be sure." % [who, other],
 				"%s outlast %s by a little while, getting thinner." % [who, other],
 			])
 		"partner":

@@ -18,6 +18,12 @@ func _initialize() -> void:
 				var worlds: Array[Planet] = universe.worlds()
 				universe.send(Nudge.comet(worlds[stop % worlds.size()].id))
 			_read(universe)
+	# One that began before there was life, before and after a yes.
+	var old: Universe = Universe.restore(SaveGame.unpack(FileAccess.get_file_as_string("res://tests/fixtures/phase_one_5.save"))["state"])
+	_read(old)
+	old.let_life_in()
+	old.jump(30000)
+	_read(old)
 	var unseen: Array[String] = []
 	for kind: String in LogEntry.KINDS:
 		if not _kinds.has(kind):

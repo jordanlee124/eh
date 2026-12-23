@@ -118,7 +118,15 @@ An entry has a `kind`, `body_ids` (main one first), `causes`, a `weight` from 1 
 | `great_storm`, `dust_storm` | planet | |
 | `shield_fails` | planet | |
 | `life_let_in` | star | |
-| `species_appears`, `species_changes`, `species_lost` | planet | Belong to `SpeciesRule`: `species` is its id |
+| `species_appears` | creature, planet, parent, prey or lost kind | `how`: first, split, heir, hunter or cut_off; `from`, `prey`: ids or -1; `home`, `food`, `shape`, `gifts` |
+| `species_changes` | creature, planet, hunter or prey | `gift`; `why`: hunted, chase, cold, dark, hunger, grass or room |
+| `species_moves` | creature, planet, the other | `from`, `to`; `why`: ice, thaw, empty, hunted or crowded |
+| `species_turns` | hunter, planet, new prey, old prey | `to`, `after`: ids |
+| `species_pairs` | guest, planet, host | `how`: lodges, cleans, follows or shares |
+| `species_endures`, `species_vanishes` | creature, planet | `by`; `thanks`: the gift that saved it, deep or luck; `alone` |
+| `species_returns` | creature, planet | `away`: steps; `home` |
+| `species_spreads`, `species_dwindles` | creature, planet, the other | `without`: id; `why`: hunger or partner; `home` |
+| `species_ends` | creature, planet, the other | `by`: a disaster, crowded, changed, hunted, starved, partner, lost_world or alone; `home`, `prey`, `lasted` |
 
 Stage, form and tint facts are the words in `Biosphere.STAGE_NAMES`, `FORM_NAMES` and `TINT_NAMES`.
 `life_before` and `life_after` are `Biosphere.vigour`. `world_freezes` may have `air_clears` as a cause.
@@ -137,6 +145,14 @@ Marks added for causes: `life`, `oxygen`, `plants`, `animals`, `dieback`, `recov
 
 Rules run in this order: star, birth, courses, worlds, climate, life, species, then the director.
 `ClimateRule`, `LifeRule` and `SpeciesRule` are `LivingRule`s. Each living world, and `SpeciesRule`, rolls its own dice.
+
+## Creatures
+
+`SpeciesRule` follows up to six kinds of animal on each world. What a `Species` is decides what it can live through:
+its `home`, whom it hunts, and up to three `gifts`. Each thing that can happen is a `WildEvent` in `sim/life/events/`.
+Its dice come from the seed, the step and the planet, so nothing about creatures ever changes a climate.
+Creatures share ids and names with bodies, but `body(id)` is null for them: use `find_species(id)`.
+`Story.open(teller, key)` tells any story. A key is an id, or an id and a part: `"12"`, `"12:seas"`, `"12:ice"`, `"12:life"`.
 
 ## Universes begun before life
 

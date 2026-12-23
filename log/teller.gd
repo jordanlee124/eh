@@ -202,6 +202,8 @@ func matter(entry: LogEntry) -> int:
 			return 1 if seen_before(entry, true) else entry.weight
 		"ice_advances", "ice_retreats":
 			return 1 if count_before(entry, true) > 1 else entry.weight
+		"moon_caught", "rings_fade":
+			return 1 if count_before(entry) > 1 else entry.weight
 		"belt_shatters":
 			return 1 if seen_before(entry) else entry.weight
 	return entry.weight
@@ -389,19 +391,32 @@ func _words(entry: LogEntry) -> String:
 		"rock_strikes":
 			var size: float = facts["size"]
 			if size > 0.6:
-				return "a rock as wide as a country hits %s. Some of the hole is still there." % who
+				return _vary_on(entry, "large", [
+					"a rock as wide as a country hits %s. Some of the hole is still there." % who,
+					"%s shakes all the way through. The rock that did it was as wide as a country." % who,
+					"something enormous comes down on %s, and the far side of the world bulges." % who,
+					"the ground of %s runs like water around the place where the rock came down." % who,
+				])
 			if size > 0.35:
-				return vary(entry, ["a large rock comes down on %s and leaves a scar you can see from here." % who, "%s is hit, hard. Dust goes all the way round." % who])
+				return vary(entry, ["a large rock comes down on %s and leaves a scar you can see from here." % who, "%s is hit, hard. Dust goes all the way round." % who, "a rock takes a bite out of %s." % who, "%s has a new hole in it, with a mountain in the middle." % who, "a falling rock turns night into day on one side of %s." % who])
 			return vary(entry, ["a stray rock hits %s." % who, "something small comes down on %s." % who, "%s gains a crater." % who])
 		"moon_caught":
 			return vary(entry, [
 				"%s catches a passing stone and keeps it. %s circles the wrong way round." % [other, who],
 				"%s was only passing through. Now it belongs to %s, and goes round backwards." % [who, other],
+				"%s has a new moon, small and crooked: %s. Nobody would call it round." % [other, who],
+				"%s comes too close to %s, slows, and stays." % [who, other],
+				"a stray stone, %s, takes up with %s. It goes round against the traffic." % [who, other],
 			])
 		"moon_breaks":
-			return vary(entry, ["%s comes too close to %s and is pulled to pieces. The pieces spread into rings." % [other, who], "%s is gone. %s wears what is left of it as rings." % [other, who]])
+			return vary(entry, ["%s comes too close to %s and is pulled to pieces. The pieces spread into rings." % [other, who], "%s is gone. %s wears what is left of it as rings." % [other, who], "%s cracks, and then comes apart, one night over %s. By the end there is a ring." % [other, who], "%s had been getting nearer to %s for as long as it had been there. Now it is a band of light." % [other, who]])
 		"rings_fade":
-			return "the last of the rings rain down on %s." % who
+			return vary(entry, [
+				"the last of the rings rain down on %s." % who,
+				"%s has no rings any more. They fell, a grain at a time." % who,
+				"there is nothing round %s now but a little dust, and then not even that." % who,
+				"the rings of %s have thinned until the stars show through, and then there are only the stars." % who,
+			])
 		"world_flung":
 			return "%s is thrown out by %s. It leaves with whatever it had, and will not see light again." % [who, other]
 		"star_flares":
@@ -413,7 +428,11 @@ func _words(entry: LogEntry) -> String:
 		"belt_shatters":
 			return vary(entry, ["two big rocks in the belt hit each other. The pieces have to go somewhere.", "the belt breaks up a little more, and stones begin to fall inward."])
 		"star_brightens":
-			return "%s is noticeably brighter than it was. Every world here feels it." % who
+			return vary(entry, [
+				"%s is noticeably brighter than it was. Every world here feels it." % who,
+				"%s has grown brighter again. Noon is hotter everywhere." % who,
+				"%s is more than twice as bright as when it lit. There is less time left than there was." % who,
+			])
 		"edge_reached":
 			return "%s has burned nearly all it had. What comes next is the end of it." % who
 	return ""
@@ -453,16 +472,34 @@ func _strike(entry: LogEntry, who: String) -> String:
 			return "%s falls into %s while the ground is still liquid. The water goes up as steam, and waits." % [comet, who]
 		"dry":
 			if before < 0.05 and seen_before(entry, true):
-				return "%s hits %s, which had dried out again." % [comet, who]
+				return _vary_on(entry, "dried", [
+					"%s hits %s, which had dried out again." % [comet, who],
+					"%s wets the ground on %s, as one did before. The last lot did not stay." % [comet, who],
+					"rain on %s, from %s, for the length of one season." % [who, comet],
+				])
 			if before < 0.05:
-				return "%s breaks open on %s, which had never had water before." % [comet, who]
+				return _vary_on(entry, "dried", [
+					"%s breaks open on %s, which had never had water before." % [comet, who],
+					"the first water %s ever had comes down all at once, inside %s." % [who, comet],
+					"%s leaves a lake on %s, which had been dry since it was made." % [comet, who],
+				])
 			return "%s hits %s, and there is a little more water in the dust." % [comet, who]
 		"ocean":
-			return vary(entry, ["%s comes down in the sea on %s. The wave goes round twice." % [comet, who], "%s hits the water on %s, and the sky goes brown." % [comet, who]])
+			return vary(entry, ["%s comes down in the sea on %s. The wave goes round twice." % [comet, who], "%s hits the water on %s, and the sky goes brown." % [comet, who], "the sea on %s stands up where %s went in, and takes days to lie down." % [who, comet], "%s falls into the sea on %s. The far coast hears it before it sees it." % [comet, who]])
 		"frozen":
-			return "%s hits the ice on %s, and the hole freezes over." % [comet, who]
+			return _vary_on(entry, "frozen", [
+				"%s hits the ice on %s, and the hole freezes over." % [comet, who],
+				"%s breaks through the ice on %s. For a day there is open water, and steam." % [comet, who],
+				"ice falls on ice. %s has a new white star on it, with long cracks for arms." % who,
+				"%s comes down on %s and is ice again by morning." % [comet, who],
+				"the ice of %s rings like a bell when %s lands. Then it is quiet." % [who, comet],
+			])
 		"steam":
-			return "%s boils away in the sky of %s before it lands." % [comet, who]
+			return _vary_on(entry, "steam", [
+				"%s boils away in the sky of %s before it lands." % [comet, who],
+				"%s goes into the clouds of %s and does not come out." % [comet, who],
+				"%s adds a little more steam to %s, which had enough." % [comet, who],
+			])
 	return vary(entry, ["%s disappears into %s, leaving a dark mark on the clouds." % [comet, who], "%s swallows %s without slowing down." % [who, comet]])
 
 
@@ -484,6 +521,25 @@ func _is_nameless(id: int) -> bool:
 ## Takes turns, so the same wording never comes twice running.
 func vary(entry: LogEntry, ways: Array[String]) -> String:
 	return ways[_turn.get(entry.id, 0) % ways.size()]
+
+
+## The same for one branch of a kind, counted apart so that its few wordings don't fall in step with the rest.
+func _vary_on(entry: LogEntry, branch: String, ways: Array[String]) -> String:
+	var before: int = 0
+	for one: LogEntry in universe.chronicle.entries:
+		if one.id >= entry.id:
+			break
+		if one.kind == entry.kind and _branch(one) == branch:
+			before += 1
+	return ways[before % ways.size()]
+
+
+func _branch(entry: LogEntry) -> String:
+	if entry.kind == "rock_strikes":
+		return "large" if entry.facts["size"] > 0.6 else "small"
+	if entry.facts["on"] == "dry":
+		return "dried" if entry.facts["water_before"] < 0.05 else "damp"
+	return entry.facts["on"]
 
 
 func count_before(entry: LogEntry, same_body: bool = false) -> int:
