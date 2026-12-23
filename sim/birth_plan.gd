@@ -11,7 +11,7 @@ const FALL_STEPS: int = 4
 
 ## Every distance is multiplied by this: 1 for a yellow star, less for a red one.
 var scale: float = 1.0
-## Ordered by step: step, distance, goal (mass), iciness and role ("", "cradle", "gas" or "ice").
+## Ordered by step: step, distance, goal (mass), iciness and role ("", "cradle", "heir", "gas" or "ice").
 var clumps: Array[Dictionary] = []
 var worlds_to_keep: int = 6
 ## Steps on which a clump starts to fall.
@@ -23,11 +23,13 @@ var goals: Dictionary[int, float] = {}
 var protected_ids: Array[int] = []
 ## The rock world that is promised a mild place.
 var cradle_id: int = -1
+## In some universes, a colder world further out that thaws as the star brightens, about when the cradle boils. Else -1.
+var heir_id: int = -1
 
 
 func draw_up(universe: Universe) -> void:
 	_choose_star(universe)
-	_place_clumps(universe.dice)
+	_place_clumps(universe.dice, universe.life_from == 0)
 	for i: int in universe.dice.whole(5, 9):
 		moon_steps.append(universe.dice.whole(110, 330))
 	moon_steps.sort()
@@ -65,7 +67,7 @@ func _choose_star(universe: Universe) -> void:
 	universe.disc.look_seed = star.look_seed
 
 
-func _place_clumps(dice: Dice) -> void:
+func _place_clumps(dice: Dice, may_have_heir: bool) -> void:
 	var roles: Dictionary[int, String] = {}
 	var distances: Array[float] = []
 	var reach: float = 0.25
@@ -73,6 +75,8 @@ func _place_clumps(dice: Dice) -> void:
 		distances.append(reach * dice.between(0.96, 1.04))
 		reach *= 1.158
 	roles[_claim(distances, dice.between(0.9, 1.08), roles)] = "cradle"
+	if may_have_heir and dice.chance(0.35):
+		roles[_claim(distances, dice.between(1.5, 1.75), roles)] = "heir"
 	var giant: float = dice.between(3.2, 5.5)
 	roles[_claim(distances, giant, roles)] = "gas"
 	if dice.chance(0.65):
@@ -87,7 +91,7 @@ func _place_clumps(dice: Dice) -> void:
 		var icy: bool = distances[i] > 2.7
 		var goal: float = dice.between(0.03, 0.26)
 		match role:
-			"cradle": goal = dice.between(0.45, 0.8)
+			"cradle", "heir": goal = dice.between(0.45, 0.8)
 			"gas": goal = dice.between(60.0, 420.0)
 			"ice": goal = dice.between(11.0, 24.0)
 		# The inner disc turns faster, so clumps gather there first.

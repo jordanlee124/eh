@@ -29,7 +29,7 @@ func step(universe: Universe) -> void:
 func _change(universe: Universe, planet: Planet, sunlit: float) -> void:
 	planet.molten = maxf(0.0, planet.molten - 0.03 / (0.35 + planet.mass))
 	planet.air += (planet.usual_air - planet.air) * 0.02
-	planet.heat = sunlit + 33.0 * sqrt(planet.air) - 30.0 * planet.dust + 700.0 * planet.molten
+	planet.heat = sunlit + 33.0 * sqrt(planet.air) - 30.0 * planet.dust + 700.0 * planet.molten + planet.warmth
 	if planet.air < 0.05 and planet.heat > THAWS:
 		# With no air to hold it, water is lost to space.
 		planet.water = maxf(0.0, planet.water - 0.002)
@@ -59,6 +59,8 @@ func _cool(universe: Universe, planet: Planet, sunlit: float) -> void:
 func _breath(universe: Universe, planet: Planet, sunlit: float) -> float:
 	if planet.id == universe.plan.cradle_id:
 		return universe.dice.between(1.6, 2.6)
+	if planet.id == universe.plan.heir_id:
+		return universe.dice.between(2.6, 3.6)
 	if planet.mass < 0.15:
 		return 0.0
 	if planet.mass < 0.4:
@@ -73,6 +75,7 @@ func _settle_water(universe: Universe, planet: Planet) -> void:
 	# A cause counts only while its effect is still there.
 	var air: int = planet.marks.get("air", -1) if planet.air > planet.usual_air + 0.1 or planet.usual_air == 0.0 else -1
 	var dust: int = planet.marks.get("dust", -1) if planet.dust > 0.05 else -1
+	var chill: int = planet.marks.get("chill", -1) if planet.warmth < -3.0 else -1
 	var heat: float = planet.heat
 	match planet.surface:
 		Planet.Surface.DRY:
@@ -93,7 +96,7 @@ func _settle_water(universe: Universe, planet: Planet) -> void:
 		Planet.Surface.OCEAN:
 			if heat < FREEZES:
 				planet.surface = Planet.Surface.FROZEN
-				planet.marks["freeze"] = universe.record("world_freezes", 3, [planet.id], [dust, air, planet.marks.get("oceans", -1)])
+				planet.marks["freeze"] = universe.record("world_freezes", 3, [planet.id], [chill, dust, air, planet.marks.get("oceans", -1)])
 			elif heat > BOILS:
 				planet.surface = Planet.Surface.STEAM
 				# Steam traps heat, so there is no way back.
@@ -108,7 +111,12 @@ func _settle_water(universe: Universe, planet: Planet) -> void:
 
 
 func _begin_oceans(universe: Universe, planet: Planet) -> void:
+	var causes: Array[int] = [planet.marks.get("water", -1), planet.marks["crust"]]
+	if universe.has_life() and planet.surface == Planet.Surface.FROZEN:
+		# The water was there all along. It was warmth that it waited for.
+		var air: int = planet.marks.get("air", -1) if planet.air > planet.usual_air + 0.1 else -1
+		causes = [air, universe.milestones.get("brighter", -1), planet.marks["crust"]]
 	planet.surface = Planet.Surface.OCEAN
-	planet.marks["oceans"] = universe.record("oceans_begin", 3, [planet.id], [planet.marks.get("water", -1), planet.marks["crust"]])
+	planet.marks["oceans"] = universe.record("oceans_begin", 3, [planet.id], causes)
 	if not universe.milestones.has("oceans"):
 		universe.milestones["oceans"] = planet.marks["oceans"]

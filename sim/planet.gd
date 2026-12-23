@@ -49,6 +49,8 @@ var weather: float = 0.0
 var magnetism: float = 0.0
 ## Degrees added to the heat by slow swings in climate. Below zero in an ice age.
 var warmth: float = 0.0
+## Where warmth is heading. It gets there in under an hour, and the goal itself drifts back to nothing over a few more.
+var warmth_goal: float = 0.0
 var biosphere: Biosphere = Biosphere.new()
 var scars: Array[Scar] = []
 ## For each quality, the log entry that last changed it. Later entries name these as causes.

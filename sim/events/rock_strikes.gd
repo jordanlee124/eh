@@ -26,7 +26,16 @@ func happen(universe: Universe) -> void:
 	var causes: Array[int] = []
 	if universe.clock.step - _shatter_step(universe) < 1500:
 		causes.append(universe.milestones["shatter"])
-	planet.marks["dust"] = universe.record("rock_strikes", 2 if size > 0.35 else 1, [planet.id], causes, {"size": size})
+	var facts: Dictionary = {"size": size}
+	var harm: float = LifeRule.harm_of(universe, planet, size)
+	if universe.has_life():
+		facts["life_before"] = planet.biosphere.vigour
+		facts["life_after"] = planet.biosphere.vigour * (1.0 - harm)
+	var entry: int = universe.record("rock_strikes", 2 if size > 0.35 else 1, [planet.id], causes, facts)
+	planet.marks["dust"] = entry
+	if size > 0.3:
+		LifeRule.carry(universe, planet, entry)
+	LifeRule.die_back(universe, planet, "dust", harm, [entry])
 
 
 func _shatter_step(universe: Universe) -> int:
