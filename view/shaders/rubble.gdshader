@@ -21,7 +21,7 @@ void vertex() {
 	float ang = k.y + clock * whole_turns(0.293 / pow(k.x, 1.5));
 	vec3 mid = vec3(cos(ang) * k.x, k.z, sin(ang) * k.x);
 	vec4 seen = VIEW_MATRIX * vec4(mid, 1.0);
-	float px = 2.0 * -seen.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = 2.0 * -seen.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float size = k.w * step(fract(k.y * 53.7), amount);
 	float thin = min(1.0, size / (px * 0.3));
 	size = size > 0.0 ? max(size, px * 1.1) : 0.0;

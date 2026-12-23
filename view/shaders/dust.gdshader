@@ -20,7 +20,7 @@ void vertex() {
 	float ang = k.y * 6.2831853 + clock * whole_turns(0.293 / pow(k.x, 1.5)) + late * 9.0 / sqrt(k.x);
 	float y = k.z * mix(wide * 0.62, 0.055 * r, late);
 	vec3 at = vec3(cos(ang) * r, y, sin(ang) * r);
-	float px = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	vec4 mid = VIEW_MATRIX * vec4(at, 1.0);
 	float size = mix(0.026, 0.011, late) * (0.5 + k.w);
 	float least = px * -mid.z * 0.9;

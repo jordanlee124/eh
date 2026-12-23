@@ -10,7 +10,7 @@ void vertex() {
 	float speed = INSTANCE_CUSTOM.w;
 	vec3 mid = MODEL_MATRIX[3].xyz + dir * reach * speed * (1.0 - pow(1.0 - age, 2.5));
 	vec4 seen = VIEW_MATRIX * vec4(mid, 1.0);
-	float px = 2.0 * -seen.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = 2.0 * -seen.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	seen.xy += VERTEX.xy * 2.0 * clamp(size * (1.3 - speed), px * 0.9, px * 2.4);
 	POSITION = PROJECTION_MATRIX * seen;
 	float cool = clamp(age * (0.8 + speed), 0.0, 1.0);

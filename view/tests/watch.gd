@@ -9,6 +9,7 @@ var worst_turn: float = 0.0
 var worst_slide: float = 0.0
 var inside: int = 0
 var lost: int = 0
+var empty: int = 0
 var ticks: int = 0
 var busy_usec: int = 0
 
@@ -46,8 +47,8 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/%03d-%s.jpg" % [args[0], pictures, Shot.Kind.keys()[view.rig.shot.kind]], 0.9)
 			pictures += 1
-	print("seed %s from %s: fastest turn %.1f deg/s, fastest slide %.2f of the distance/s, ticks inside a world %d, subject off screen %d of %d, %.2f ms a frame" % [
-		args[1], args[2], worst_turn, worst_slide, inside, lost, ticks, busy_usec / 1000.0 / ticks])
+	print("seed %s from %s: fastest turn %.1f deg/s, fastest slide %.2f of the distance/s, ticks inside a world %d, subject off screen %d, nothing in view %d of %d, %.2f ms a frame" % [
+		args[1], args[2], worst_turn, worst_slide, inside, lost, empty, ticks, busy_usec / 1000.0 / ticks])
 	get_tree().quit()
 
 
@@ -62,5 +63,11 @@ func _check(view: SystemView, last: Transform3D, here: Transform3D, seconds: flo
 	for globe: GlobeView in view.globes():
 		if here.origin.distance_to(globe.global_position) < globe.look.radius * 1.02:
 			inside += 1
+	var seen: bool = false
+	var frame: Rect2 = view.get_viewport().get_visible_rect()
+	for at: Vector3 in view.globes().map(func(g: GlobeView) -> Vector3: return g.global_position) + [Vector3.ZERO]:
+		seen = seen or (not view.rig.is_position_behind(at) and frame.has_point(view.rig.unproject_position(at)))
+	if not seen and not view.is_cloud():
+		empty += 1
 	if view.rig._travel >= 1.0 and not view.get_viewport().get_visible_rect().has_point(view.rig.unproject_position(focus)):
 		lost += 1

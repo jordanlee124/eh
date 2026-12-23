@@ -11,6 +11,8 @@ var system: SystemView
 var shot: Shot
 var luck: RandomNumberGenerator = RandomNumberGenerator.new()
 
+var covered: Vector2 = Vector2.ZERO ## how far to move aside for a panel
+
 var _before: Shot ## what it was filming when it set off, kept moving so the start is smooth
 var _from_eye: Vector3
 var _from_gaze: Vector2
@@ -19,6 +21,7 @@ var _coast: Vector3 = Vector3.ZERO
 var _motion: Vector3 = Vector3.ZERO
 var _gaze: Vector2 = Vector2.ZERO ## yaw and pitch, before the subject is placed off centre
 var _turning: float = NAN ## how far round it has chosen to turn, kept so it never changes its mind
+var _to_star: float = NAN
 var _rounding: float = NAN ## the same for its way round the star
 var _travel: float = 1.0
 var _travel_seconds: float = TRAVEL_SECONDS
@@ -59,9 +62,10 @@ func start(next: Shot, journey: float = TRAVEL_SECONDS) -> void:
 	_set_off(journey)
 	shot = next
 	# A big turn takes longer, so that it never feels like one.
-	var turn: float = absf(wrapf(_gaze_of(next).x - _gaze.x, -PI, PI))
+	var star: float = atan2(position.x, position.z)
+	var turn: float = absf(wrapf(star - _gaze.x, -PI, PI)) + absf(wrapf(_gaze_of(next).x - star, -PI, PI))
 	if journey >= TRAVEL_SECONDS:
-		_travel_seconds = journey * (1.0 + 0.7 * turn / PI)
+		_travel_seconds = journey * (1.0 + 0.55 * turn / PI)
 	var id: int = system.id_of(shot.subject)
 	if id >= 0:
 		_recent.append(id)
@@ -78,6 +82,7 @@ func _set_off(journey: float) -> void:
 	_travel = 0.0
 	_travel_seconds = journey
 	_turning = NAN
+	_to_star = NAN
 	_rounding = NAN
 
 
@@ -132,8 +137,13 @@ func animate(delta: float) -> void:
 		eye = _swing(_from_eye, eye, t)
 		# Turning from one gaze to the other, and not toward a point, avoids whipping round
 		# as the camera passes close by something.
-		_turning = _steady(_from_gaze.x, _gaze.x, _turning)
-		_gaze = Vector2(_from_gaze.x + _turning * t, lerpf(_from_gaze.y, _gaze.y, t))
+		# On the way it glances at the star, so a journey never crosses only empty dark.
+		var star: Vector2 = Vector2(atan2(eye.x, eye.z), atan2(-eye.y, Vector2(eye.x, eye.z).length()))
+		_to_star = _steady(_from_gaze.x, star.x, _to_star)
+		_turning = _steady(_from_gaze.x + _to_star, _gaze.x, _turning)
+		var glance: float = 2.0 * t * (1.0 - t)
+		_gaze = Vector2(_from_gaze.x + _to_star * glance + (_to_star + _turning) * t * t,
+			_from_gaze.y * (1.0 - t) * (1.0 - t) + star.y * glance + _gaze.y * t * t)
 		angle = lerpf(_from_fov, angle, t)
 	else:
 		_before = null
@@ -145,7 +155,10 @@ func animate(delta: float) -> void:
 	fov = angle
 	# Place the subject off centre. The slow wander also spares the display.
 	var wander := Vector2(sin(fmod(system.seconds * 0.021, TAU)), sin(fmod(system.seconds * 0.017, TAU) + 1.0)) * 0.05
-	_aside = _aside.lerp((shot.aside if not hands_on() else Vector2.ZERO) + wander, minf(delta * 0.35, 1.0))
+	var wanted: Vector2 = (shot.aside if not hands_on() else Vector2.ZERO) + wander
+	if covered != Vector2.ZERO:
+		wanted = covered
+	_aside = _aside.lerp(wanted, minf(delta * (2.0 if covered != Vector2.ZERO else 0.35), 1.0))
 	var half: float = tan(deg_to_rad(fov) * 0.5)
 	rotate_object_local(Vector3.UP, atan(_aside.x * half * _aspect()))
 	rotate_object_local(Vector3.RIGHT, -atan(_aside.y * half))

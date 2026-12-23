@@ -80,6 +80,11 @@ func focus_on(body_id: int) -> void:
 	rig.visit(body_id)
 
 
+## Slides the subject into the part of the screen that a panel leaves free. Shares run 0 to 1.
+func set_covered(right: float, bottom: float) -> void:
+	rig.covered = Vector2(-right, bottom)
+
+
 # --- what the camera asks ---
 
 func globe(id: int) -> GlobeView:
@@ -256,7 +261,8 @@ func _draw(delta: float) -> void:
 	var color: Color = star.light_color()
 	star.animate(pingpong(seconds, 3600.0))
 	for drawn: DrawnBody in _drawn.values():
-		if drawn.body is Planet:
+		# While catching up, a world can be gone before the picture is rebuilt. It waits where it was.
+		if drawn.body is Planet and universe.body(drawn.body.id):
 			drawn.position = _place(drawn.body)
 	for drawn: DrawnBody in _drawn.values():
 		if drawn.body is Moon:
@@ -274,6 +280,8 @@ func _draw(delta: float) -> void:
 	_loose.put("heat", loose * 0.3)
 	for id: int in _comets:
 		var comet: Comet = universe.body(id) as Comet
+		if comet == null or comet.course == null:
+			continue
 		_comets[id].position = _place(comet)
 		var along: float = comet.course.progress_at(seconds)
 		var leaving: bool = comet.course.end == Course.End.LEAVE

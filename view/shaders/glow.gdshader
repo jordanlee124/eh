@@ -22,6 +22,6 @@ void fragment() {
 	float near = exp(-d * 15.0 * tightness / spikes);
 	float wide = 0.17 * exp(-d * 4.2) / (1.0 + 30.0 * d * d * tightness);
 	float fade = smoothstep(1.0, 0.35, r);
-	vec3 c = mix(color, vec3(1.0), near * 0.45) * (near * 0.8 + wide) * fade * power;
+	vec3 c = mix(color, vec3(1.0), near * 0.45 * smoothstep(0.1, 0.6, color.g)) * (near * 0.8 + wide) * fade * power;
 	ALBEDO = c + grain(FRAGCOORD.xy) * 0.35 * fade;
 }
