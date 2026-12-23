@@ -30,7 +30,7 @@ func bolts_at(seconds: float, roughness: float, storms: Array[Vector4]) -> Array
 	for i: int in BOLTS:
 		var turn: float = seconds / BOLT_SECONDS + float(i) / BOLTS
 		var luck: RandomNumberGenerator = _luck(100 + i, int(floor(turn)))
-		if luck.randf() > 0.25 + 0.75 * roughness or roughness <= 0.01:
+		if luck.randf() > 0.35 + 0.65 * roughness or roughness <= 0.01:
 			found.append(Vector4.ZERO)
 			continue
 		var at: Vector3 = _way(luck.randf_range(-0.8, 0.8), luck.randf() * TAU)

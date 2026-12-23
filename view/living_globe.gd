@@ -4,7 +4,7 @@ extends GlobeView
 
 const LIVING := preload("res://view/shaders/living.gdshader")
 const AURORA := preload("res://view/shaders/aurora.gdshader")
-const PARTS: Array[String] = ["heat", "water", "ice", "air", "haze", "clouds", "dust", "volcanoes",
+const PARTS: Array[String] = ["heat", "water", "ice", "air", "haze", "clouds", "grit", "dust", "volcanoes",
 	"microbes", "plants", "animals", "withered", "low_color", "high_color", "sea_color", "air_color",
 	"microbe_color", "microbe_other", "leaf_color", "grass_color"]
 ## The second layer of cloud goes round the other way, more slowly.

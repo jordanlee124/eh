@@ -52,9 +52,10 @@ void fragment() {
 		float dryness = fbm(q * 1.3 + 55.0, 4);
 		vec3 bend = vec3(noise3(q * 5.0 + 3.0), noise3(q * 5.0 + 13.0), noise3(q * 5.0 + 23.0)) * 0.22;
 		// Rivers run along the creases of a rough surface, big ones first, then what feeds them.
-		float main = abs(fbm(q * 2.4 + bend + 33.0, 3));
+		float main = abs(fbm(q * 1.9 + bend + 33.0, 3));
 		float feeder = abs(fbm(q * 5.6 + bend * 1.6 + 63.0, 3));
-		float river = max(exp(-pow(main / 0.016, 2.0)), 0.60 * exp(-pow(feeder / 0.022, 2.0)) * smoothstep(0.30, 0.05, main));
+		float river = max(exp(-pow(main / 0.016, 2.0)), 0.60 * exp(-pow(feeder / 0.022, 2.0)) * smoothstep(0.17, 0.03, main));
+		river *= smoothstep(-0.12, 0.10, noise3(q * 2.7 + 110.0)); // broken up, or they would close into rings
 		COLOR = vec4(dryness * 0.7 + 0.5, river, fbm(q * 3.1 + 80.0, 5) * 0.7 + 0.5, fbm(q * 2.2 + bend + 90.0, 4) * 0.7 + 0.5);
 	} else {
 		vec3 east = normalize(vec3(cos(lon), 0.0, -sin(lon)));

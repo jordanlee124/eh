@@ -2,7 +2,7 @@ class_name Shot
 extends RefCounted
 ## One way of framing something. Every shot keeps moving for as long as it lasts.
 
-enum Kind { WIDE, PORTRAIT, SUNRISE, RING, FROM_MOON, CLOUD, STAR, WATCH, HAND }
+enum Kind { WIDE, PORTRAIT, SUNRISE, RING, FROM_MOON, CLOUD, STAR, WATCH, HAND, NIGHT }
 
 var kind: Kind = Kind.WIDE
 var subject: GlobeView

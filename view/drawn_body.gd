@@ -10,6 +10,7 @@ const OWN_PICTURE_RADIUS := 0.135
 var body: CelestialBody
 var globe: GlobeView
 
+var _universe: Universe
 var _painter: Painter
 var _own_picture: bool = false
 var _trail: MeshInstance3D
@@ -17,8 +18,9 @@ var _trail_paint: ShaderMaterial = ShaderMaterial.new()
 var _trail_orbit: float = -1.0
 
 
-func setup(for_body: CelestialBody, painter: Painter) -> void:
+func setup(for_body: CelestialBody, universe: Universe, painter: Painter) -> void:
 	body = for_body
+	_universe = universe
 	_painter = painter
 	_make_globe()
 	if body is Planet:
@@ -47,11 +49,17 @@ func _make_globe() -> void:
 
 
 func _wanted() -> WorldLook:
-	return WorldLook.of_planet(body as Planet) if body is Planet else WorldLook.of_moon(body as Moon)
+	return WorldLook.of_planet(body as Planet, _universe.has_life()) if body is Planet else WorldLook.of_moon(body as Moon)
 
 
 func _deserves_picture(look: WorldLook) -> bool:
 	return look.gas or body is Moon or (body as Planet).is_world or look.radius > OWN_PICTURE_RADIUS
+
+
+## A solid planet seen closely needs more than it is usually given, unless it has that already.
+func set_sharp(sharp: bool) -> void:
+	if globe is LivingGlobe and _own_picture and Painter.wide() < Painter.close_up():
+		globe.repaint(_painter, Painter.close_up() if sharp else Painter.wide())
 
 
 func _width() -> int:
@@ -80,7 +88,7 @@ func as_blocker() -> Vector4:
 	return Vector4(position.x, position.y, position.z, globe.size())
 
 
-func draw_trail(universe: Universe, seconds: float, strength: float) -> void:
+func draw_trail(seconds: float, strength: float) -> void:
 	if _trail == null:
 		return
 	strength *= 1.0 if (body as Planet).is_world else 0.25
@@ -89,7 +97,7 @@ func draw_trail(universe: Universe, seconds: float, strength: float) -> void:
 		return
 	if not is_equal_approx(_trail_orbit, body.orbit.distance):
 		_trail_orbit = body.orbit.distance
-		_trail.mesh = _line(universe.disc.reach)
+		_trail.mesh = _line(_universe.disc.reach)
 	_trail_paint.set_shader_parameter("amount", strength)
 	_trail_paint.set_shader_parameter("head", body.orbit.phase_at(seconds))
 

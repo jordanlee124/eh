@@ -17,6 +17,7 @@ uniform float ice = 0.0;
 uniform float air = 0.0;
 uniform float haze = 0.0;
 uniform float clouds = 0.0;
+uniform float grit = 0.0; // 1 where the clouds are blown sand
 uniform float dust = 0.0;
 uniform float volcanoes = 0.0;
 uniform float microbes = 0.0;
@@ -54,8 +55,8 @@ vec2 map_of(vec3 n) {
 	return vec2(atan(n.x, n.z) / 6.2831853, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.14159265);
 }
 
-float cloud_part(vec2 at, vec2 across, vec2 down) {
-	return (textureGrad(relief, at, across, down).b - 0.5) / 0.7;
+float cloud_part(vec2 at) {
+	return (texture(relief, at).b - 0.5) / 0.7;
 }
 
 void fragment() {
@@ -66,7 +67,9 @@ void fragment() {
 	vec4 r = texture(relief, UV);
 	vec4 s = texture(slopes, UV) - 0.5;
 	vec4 c = texture(country, UV);
-	float detail = close > 0.01 ? (texture(relief, UV * vec2(9.0, 9.0)).g - 0.5) / 0.7 * close : 0.0;
+	// The map is pinched toward the poles, so the finer grain stops short of them.
+	float near_grain = close * smoothstep(0.86, 0.60, abs(n.y));
+	float detail = near_grain > 0.01 ? (texture(relief, UV * vec2(9.0, 9.0)).g - 0.5) / 0.7 * near_grain : 0.0;
 	float fine = (r.g - 0.5) / 0.7 + detail * 0.45;
 	float h = (r.r - 0.5) / 0.7 + detail * 0.022;
 
@@ -92,7 +95,7 @@ void fragment() {
 	// Rain falls at the middle and in the cool belts. Between them lie the deserts.
 	float belt = smoothstep(0.16, 0.34, around) * smoothstep(0.66, 0.46, around);
 	float dry = clamp(0.28 + (c.r - 0.5) * 1.9 + belt * 0.38 + up * 0.35, 0.0, 1.0);
-	float river = c.g * wet * smoothstep(0.42, 0.12, up) * (1.0 - sea) * (1.0 - frost);
+	float river = c.g * wet * smoothstep(0.50, 0.15, up) * (1.0 - sea) * (1.0 - frost);
 	float patchy = (c.b - 0.5) * 1.6;
 
 	float shore = exp(-pow(up / mix(0.02, 0.085, microbes), 2.0)) + river * 0.7;
@@ -113,9 +116,9 @@ void fragment() {
 
 	ground = mix(ground, slime_color, slime * (1.0 - grown) * 0.9);
 	ground = mix(ground, mix(green, ruin, dead), touched);
-	ground = mix(ground, vec3(0.035, 0.032, 0.036) * (1.0 + fine * 1.2), marks.basalt * 0.88);
+	ground = mix(ground, vec3(0.050, 0.046, 0.050) * (1.0 + fine * 1.2), marks.basalt * 0.80);
 	vec3 deep = mix(sea_color * 0.35, sea_color * 1.5, smoothstep(-0.32, 0.0, up));
-	deep = mix(deep, deep * 1.25 + vec3(0.0, 0.05, 0.05), smoothstep(-0.07, 0.0, up) * (1.0 - haze));
+	deep = mix(deep, deep * 1.25 + vec3(0.0, 0.025, 0.03), smoothstep(-0.05, 0.0, up) * (1.0 - haze));
 	deep = mix(deep, slime_color * 0.75, slime * 0.75);
 	ground = mix(ground, deep * 0.8, smoothstep(0.55, 0.95, river) * 0.75);
 	vec3 color = mix(ground, deep, sea);
@@ -126,7 +129,8 @@ void fragment() {
 	// --- fire ---
 	color = mix(color, vec3(0.030, 0.020, 0.020) * (1.0 + fine), smoothstep(0.0, 0.25, heat) * 0.9);
 	float melt = melt_at(heat, r.a, h, fine, marks.ember);
-	melt = max(melt, volcanoes * 0.9 * smoothstep(0.10, 0.02, r.a) * smoothstep(0.22, 0.45, h + fine * 0.3) * (1.0 - sea));
+	melt = max(melt, melt_at(marks.flow * 0.42, r.a, h + 0.4, fine, 0.0) * (1.0 - sea));
+	melt = max(melt, volcanoes * 0.9 * smoothstep(0.055, 0.010, r.a) * smoothstep(0.24, 0.48, h + fine * 0.5) * (1.0 - sea));
 	vec3 glow = molten_glow(melt, fine, r.a);
 
 	// --- light ---
@@ -157,31 +161,30 @@ void fragment() {
 		float bend = storms[i].w * 5.0 * exp(-d * 11.0);
 		sky = sky * cos(bend) + cross(pole, sky) * sin(bend) + pole * dot(pole, sky) * (1.0 - cos(bend));
 		float arms = 0.5 + 0.5 * sin(atan(dot(n, normalize(cross(pole, vec3(0.0, 1.0, 0.0)))), dot(n, normalize(cross(cross(pole, vec3(0.0, 1.0, 0.0)), pole)))) * 2.0 + sign(storms[i].w) * log(d + 0.01) * 5.0);
-		gather += power * (0.42 * exp(-pow(d / 0.10, 2.0)) + 0.34 * arms * exp(-pow(d / 0.17, 2.0)));
-		hole = max(hole, power * smoothstep(0.022, 0.010, d));
+		gather += power * (0.36 * exp(-pow(d / 0.075, 2.0)) + 0.42 * arms * exp(-pow(d / 0.19, 2.0)));
+		hole = max(hole, power * 0.8 * smoothstep(0.020, 0.006, d));
 	}
-	vec2 across = dFdx(UV);
-	vec2 down = dFdy(UV);
 	vec2 flat_sky = map_of(sky);
+	flat_sky.x += round(UV.x - flat_sky.x); // keeps the map whole where its two ends meet
 	vec2 low_at = flat_sky + vec2(cloud_turn, 0.0);
 	// Two layers slide past each other, so the weather never repeats while anyone watches.
-	float mass = cloud_part(low_at, across, down) * 0.85 + cloud_part(vec2(cloud_turn_high - flat_sky.x, flat_sky.y), across, down) * 0.45;
-	float from = 0.34 - clouds * 0.34;
-	float to = 0.66 - clouds * 0.26;
+	float mass = cloud_part(low_at) * 0.85 + cloud_part(vec2(cloud_turn_high - flat_sky.x, flat_sky.y)) * 0.45;
+	float from = 0.34 - clouds * 0.40 - 0.9 * smoothstep(0.8, 1.0, clouds);
+	float to = 0.64 - clouds * 0.26 - 0.3 * smoothstep(0.8, 1.0, clouds);
 	float thick = min(clouds * 1.7, 0.94);
 	float cloud = smoothstep(from, to, mass + gather + detail * 0.10) * thick * (1.0 - hole);
-	float shadow = smoothstep(from, to, cloud_part(low_at + vec2(0.004, 0.003), across, down) + gather) * thick;
+	float shadow = smoothstep(from, to, cloud_part(low_at + vec2(0.004, 0.003)) + gather) * thick;
 	color *= 1.0 - 0.45 * shadow;
 
 	vec3 lamp = star_color * star_light;
 	vec3 result = color * day * lamp;
 	vec3 half_way = normalize(sun + eye);
 	float toward = max(dot(wn0, half_way), 0.0);
-	float shine = pow(toward, 180.0) * 0.9 + pow(toward, 22.0) * 0.12;
+	float shine = pow(toward, 220.0) * 0.30 + pow(toward, 26.0) * 0.09;
 	result += lamp * shine * sea * (1.0 - frost) * shade * smoothstep(0.0, 0.1, flat_light) * (1.0 - cloud) * (1.0 - haze * 0.7);
 	float soft_day = smoothstep(-0.18, 0.6, flat_light) * shade;
 	vec3 dusk = mix(vec3(1.0, 0.50, 0.26), vec3(1.0), smoothstep(-0.05, 0.35, flat_light));
-	vec3 cloud_color = mix(vec3(0.93), air_color, 0.12 + haze * 0.45) * (0.90 + 0.35 * clamp(mass, 0.0, 0.4));
+	vec3 cloud_color = mix(vec3(0.93), air_color, max(0.12 + haze * 0.45, grit)) * (0.90 + 0.35 * clamp(mass, -0.5, 0.4));
 	result = mix(result, cloud_color * dusk * soft_day * lamp, cloud);
 	result += glow * (1.0 - cloud * 0.75);
 
@@ -195,11 +198,11 @@ void fragment() {
 	float dark = smoothstep(0.10, -0.12, flat_light);
 	float used = smoothstep(0.15, -0.75, dot(normalize(CAMERA_POSITION_WORLD - centre), normalize(-centre)));
 	vec3 pale = mix(color, vec3(0.75), cloud * 0.8);
-	result += vec3(0.012, 0.015, 0.022) * (0.10 + pale) * star_light * (1.0 + used * dark * 2.6);
+	result += vec3(0.012, 0.015, 0.022) * (0.10 + pale) * star_light * (1.0 + used * dark * 7.0);
 	for (int i = 0; i < 4; i++) {
 		if (bolts[i].w <= 0.0) continue;
 		float d = length(n - bolts[i].xyz);
-		float flash = exp(-pow(d / 0.030, 2.0)) * 1.6 + exp(-pow(d / 0.10, 2.0)) * (0.12 + 0.75 * cloud);
+		float flash = exp(-pow(d / 0.022, 2.0)) * 1.8 + exp(-pow(d / 0.10, 2.0)) * (0.12 + 0.75 * cloud);
 		result += vec3(0.62, 0.74, 1.0) * flash * bolts[i].w * (0.12 + 0.88 * dark);
 	}
 	ALBEDO = result + grain(FRAGCOORD.xy) * 0.25;

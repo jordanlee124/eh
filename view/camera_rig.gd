@@ -5,6 +5,11 @@ extends Camera3D
 
 const TRAVEL_SECONDS := 11.0
 const HANDS_OFF_SECONDS := 45.0
+## Someone who chose a world wants to stay there and watch it.
+const STAY_SECONDS := 240.0
+const ROUND_SECONDS := 9.0
+const DAY_YAW := 0.9
+const NIGHT_YAW := 2.45
 const TAP_PIXELS := 14.0
 
 var system: SystemView
@@ -33,6 +38,10 @@ var _press_at: Vector2
 var _moved: bool = false
 var _pinch: float = 0.0
 var _aside: Vector2 = Vector2.ZERO
+## Going round from the day side of a world to its night side, or back. 1 is there.
+var _round: float = 1.0
+var _round_from: float = 0.0
+var _round_to: float = 0.0
 
 
 func _ready() -> void:
@@ -78,6 +87,7 @@ func start(next: Shot, journey: float = TRAVEL_SECONDS) -> void:
 
 
 func _set_off(journey: float) -> void:
+	_round = 1.0
 	_before = shot if _travel >= 1.0 else null
 	_from_eye = position
 	_from_gaze = _gaze
@@ -121,17 +131,23 @@ func hands_on() -> bool:
 	return shot.kind == Shot.Kind.HAND
 
 
+## Someone is steering, or did a moment ago.
+func is_held() -> bool:
+	return hands_on() and _idle < (STAY_SECONDS if shot.subject else HANDS_OFF_SECONDS)
+
+
 func animate(delta: float) -> void:
 	_idle += delta
 	shot.age += delta
 	if not shot.alive():
 		start(_choose())
 	elif hands_on():
-		if _idle > HANDS_OFF_SECONDS:
+		if not is_held():
 			start(_choose())
 	elif shot.age > shot.seconds and _travel >= 1.0:
 		start(_choose())
 	_travel = minf(_travel + delta / _travel_seconds, 1.0)
+	_go_round(delta)
 	var t: float = _travel * _travel * _travel * (_travel * (_travel * 6.0 - 15.0) + 10.0)
 	var eye: Vector3 = shot.eye()
 	var angle: float = _fit(shot.fov)
@@ -242,6 +258,7 @@ func _choose() -> Shot:
 func _interest(globe: GlobeView) -> float:
 	var worth: float = 0.3 + globe.look.radius
 	worth += globe.look.water * 0.8 + globe.look.heat * 0.5 + globe.look.ring_amount * 0.9
+	worth += globe.look.microbes * 0.4 + globe.look.plants * 1.2 + globe.look.withered
 	worth += 0.3 * minf(system.moons_of(globe).size(), 3.0)
 	return worth
 
@@ -251,11 +268,18 @@ func _visit(globe: GlobeView) -> Shot:
 	var roll: float = luck.randf()
 	if globe.look.ring_amount > 0.3 and roll < 0.55:
 		return _ring(globe)
+	if roll > 0.45 and roll < 0.45 + 0.35 * _night_interest(globe):
+		return _night(globe)
 	if not moons.is_empty() and roll < 0.3:
 		return _from_moon(globe, moons[luck.randi_range(0, moons.size() - 1)])
 	if roll > 0.82 and (globe.look.air > 0.3 or globe.look.gas):
 		return _sunrise(globe)
 	return _portrait(globe)
+
+
+## How much there is to see in the dark: lightning, lava and auroras.
+func _night_interest(globe: GlobeView) -> float:
+	return clampf(globe.look.aurora * 0.5 + globe.look.storms * 0.5 + globe.look.volcanoes * 0.6 + globe.look.heat, 0.0, 1.0)
 
 
 func _side() -> float:
@@ -334,6 +358,21 @@ func _sunrise(globe: GlobeView) -> Shot:
 	return next
 
 
+## The dark half, with only a thin edge of day.
+func _night(globe: GlobeView) -> Shot:
+	var next: Shot = _make(Shot.Kind.NIGHT, globe)
+	var side: float = _side()
+	next.yaw = side * luck.randf_range(2.3, 2.55)
+	next.turn = side * 0.003
+	next.pitch = luck.randf_range(0.10, 0.45)
+	next.distance = globe.look.radius * luck.randf_range(4.2, 5.4)
+	next.push = -0.12
+	next.aside = Vector2(side * luck.randf_range(0.0, 0.2), 0.0)
+	next.seconds = 60.0
+	next.fov = 34.0
+	return next
+
+
 func _ring(globe: GlobeView) -> Shot:
 	var next: Shot = _make(Shot.Kind.RING, globe)
 	var side: float = _side()
@@ -365,7 +404,7 @@ func _from_moon(globe: GlobeView, moon: GlobeView) -> Shot:
 ## Goes to watch something that is about to happen.
 ## from is where it is coming from, so it can be seen falling in behind the world it will hit.
 func watch(subject: GlobeView, seconds_until: float, from: Vector3) -> void:
-	if hands_on() and _idle < HANDS_OFF_SECONDS:
+	if is_held():
 		return
 	var next: Shot = _make(Shot.Kind.WATCH, subject)
 	var side: float = _side()
@@ -387,28 +426,62 @@ func watch(subject: GlobeView, seconds_until: float, from: Vector3) -> void:
 
 ## Stands back to see the whole system, for instance as the star lights.
 func watch_all(journey: float = TRAVEL_SECONDS) -> void:
-	if hands_on() and _idle < HANDS_OFF_SECONDS:
+	if is_held():
 		return
 	start(_wide(), journey)
 
 
 # --- hands ---
 
+## Something has just changed on a world, so go and see it. Does nothing if someone is steering.
+func witness(globe: GlobeView) -> void:
+	if not is_held() and shot.kind != Shot.Kind.WATCH and _travel >= 1.0 and shot.subject != globe:
+		start(_portrait(globe))
+
+
+## True once the world someone chose fills the view.
+func is_visiting(globe: GlobeView) -> bool:
+	return hands_on() and shot.subject == globe and globe != null
+
+
+## From the day side of the chosen world to its night side, or back again.
+func turn_round() -> void:
+	if not hands_on() or shot.subject == null:
+		return
+	_idle = 0.0
+	var now: float = wrapf(shot.yaw + shot.turn * shot.age, -PI, PI)
+	var side: float = 1.0 if now >= 0.0 else -1.0
+	shot.yaw = now
+	shot.age = 0.0
+	_round_from = now
+	_round_to = side * (NIGHT_YAW if absf(now) < PI * 0.5 else DAY_YAW)
+	_round = 0.0
+
+
+func _go_round(delta: float) -> void:
+	if _round >= 1.0:
+		return
+	_round = minf(_round + delta / ROUND_SECONDS, 1.0)
+	shot.yaw = lerpf(_round_from, _round_to, smoothstep(0.0, 1.0, _round)) - shot.turn * shot.age
+
+
 ## Goes to one world and lets the person look round it. -1 is the whole system.
 func visit(id: int) -> void:
 	var globe: GlobeView = system.globe(id)
 	var next: Shot = _make(Shot.Kind.HAND, globe)
-	next.yaw = 0.9
+	next.yaw = DAY_YAW
 	next.pitch = 0.22
 	next.turn = 0.004
 	next.distance = globe.look.radius * (5.5 + 2.0 * globe.look.ring_amount) if globe else system.reach() * 1.15 + 3.0
 	next.fov = 34.0 if globe else 40.0
 	_idle = 0.0
+	_round = 1.0
 	start(next, 3.5)
 
 
 func _take_over() -> void:
 	_idle = 0.0
+	_round = 1.0
 	if hands_on():
 		return
 	var next: Shot = _make(Shot.Kind.HAND, shot.subject)
@@ -456,9 +529,11 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 		_on_tap(system.id_of(_at_screen(event.position)))
 
 
-## A world is visited. Empty space only clears the choice, so the view stays put.
+## A world is visited, and tapping it again goes round to its other side. Empty space only clears the choice, so the view stays put.
 func _on_tap(id: int) -> void:
-	if id >= 0:
+	if id >= 0 and is_visiting(system.globe(id)):
+		turn_round()
+	elif id >= 0:
 		visit(id)
 	system.body_tapped.emit(id)
 

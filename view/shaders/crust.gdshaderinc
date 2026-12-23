@@ -9,10 +9,11 @@ struct Marks {
 	float ash;
 	float ember;
 	float basalt;
+	float flow; // lava that is still hot
 };
 
 Marks marks_at(vec3 n, vec3 east, vec3 north, float fine, float h, float soften) {
-	Marks m = Marks(vec2(0.0), 0.0, 0.0, 0.0);
+	Marks m = Marks(vec2(0.0), 0.0, 0.0, 0.0, 0.0);
 	for (int i = 0; i < 6; i++) {
 		if (scars[i].w <= 0.0) continue;
 		vec3 off = n - scars[i].xyz;
@@ -22,7 +23,7 @@ Marks marks_at(vec3 n, vec3 east, vec3 north, float fine, float h, float soften)
 			// Lava runs downhill, so the edge of the plain follows the land.
 			float edge = smoothstep(1.15, 0.85, far * (1.0 + fine * 0.9) + h * 1.3);
 			m.basalt = max(m.basalt, edge);
-			m.ember = max(m.ember, scar_glow[i] * edge);
+			m.flow = max(m.flow, scar_glow[i] * edge);
 			continue;
 		}
 		float d = far * (1.0 + fine * 0.35);

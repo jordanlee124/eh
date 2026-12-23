@@ -198,7 +198,10 @@ func show_scars(scars: Array[Scar], seconds: float) -> void:
 		var lat: float = deg_to_rad(scar.latitude)
 		var lon: float = deg_to_rad(scar.longitude)
 		places.append(Vector4(sin(lon) * cos(lat), sin(lat), cos(lon) * cos(lat), clampf(scar.size, 0.03, 0.6)))
-		glows.append(exp(-maxf(seconds - scar.step * Clock.STEP_SECONDS, 0.0) / 240.0))
+		# A plain of lava takes far longer to go dark than a crater does.
+		var lava: bool = scar.kind == Scar.Kind.LAVA_FIELD
+		glows.append(exp(-maxf(seconds - scar.step * Clock.STEP_SECONDS, 0.0) / (1800.0 if lava else 240.0)))
+		lavas.append(1.0 if lava else 0.0)
 	_skin.set_shader_parameter("scars", places)
 	_skin.set_shader_parameter("scar_glow", glows)
 	_skin.set_shader_parameter("scar_lava", lavas)
