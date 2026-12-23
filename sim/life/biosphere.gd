@@ -33,10 +33,18 @@ var extinctions: int = 0
 
 ## The furthest this world can ever get. For the rules only: nothing shown to the player should give it away.
 var ceiling: Stage = Stage.NONE
+## Where the last of it is holding on after an extinction: seas, deep, shore, land or ice. Empty in good times.
+var refuge: String = ""
+## What it had before the last extinction.
+var form_lost: Form = Form.NONE
+var stage_lost: Stage = Stage.NONE
+## The step on which the land last changed its cover.
+var form_since: int = 0
 ## How ready it is for the next stage, 0 to 1.
 var ripeness: float = 0.0
 ## Until this step it only recovers.
 var stunned_until: int = 0
+var last_dieback: int = -100000
 var drawn_up: bool = false
 ## Its own chance, so that one world's life never changes another's.
 var dice: Dice = Dice.new()

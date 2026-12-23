@@ -69,6 +69,9 @@ func _gather(universe: Universe, clump: Dictionary) -> void:
 	if clump["role"] == "cradle":
 		universe.plan.cradle_id = planet.id
 		planet.orbit.stretch *= 0.3
+	elif clump["role"] == "heir":
+		universe.plan.heir_id = planet.id
+		planet.iciness = 0.3
 	if not universe.milestones.has("clump"):
 		universe.milestones["clump"] = universe.record("first_clump", 2, [planet.id], [universe.milestones["star"]])
 

@@ -12,7 +12,7 @@ const KINDS: Array[String] = [
 	"star_flares", "storm_rises", "storm_ends", "belt_shatters", "star_brightens",
 	"edge_reached",
 	"life_begins", "air_clears", "life_moves_ashore", "animals_appear", "life_dies_back",
-	"life_recovers", "life_ends", "ice_advances", "ice_retreats", "lava_floods",
+	"life_recovers", "life_ends", "land_changes", "ice_advances", "ice_retreats", "lava_floods",
 	"great_storm", "dust_storm", "shield_fails", "life_let_in",
 	"species_appears", "species_changes", "species_lost",
 ]

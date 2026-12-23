@@ -20,6 +20,8 @@ func happen(universe: Universe) -> void:
 	var entry: int = universe.record("star_flares", 1, [universe.star.id, nearest.id])
 	for planet: Planet in universe.worlds():
 		var exposed: bool = planet.is_rock() and planet.mass < 0.4 and planet.orbit.distance < universe.star.mild_zone().y
+		if planet.magnetism > 0.4:
+			continue
 		if exposed and planet.usual_air > 0.0 and planet.marks.has("crust") and planet.id != universe.plan.cradle_id:
 			planet.usual_air = maxf(0.0, planet.usual_air * 0.6 - 0.02)
 			if planet.usual_air == 0.0:

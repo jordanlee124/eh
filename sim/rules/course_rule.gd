@@ -75,6 +75,7 @@ func _leave(universe: Universe, one: CelestialBody) -> void:
 func _strike(universe: Universe, comet: Comet, planet: Planet) -> void:
 	var surfaces: Array[String] = ["molten", "dry", "ocean", "frozen", "steam", "gas"]
 	var before: float = planet.water
+	var harm: float = LifeRule.harm_of(universe, planet, 0.1 + comet.ice * 2.6)
 	if planet.is_rock():
 		planet.water += comet.ice * (1.0 - planet.water)
 		planet.dust = minf(1.0, planet.dust + 0.45)
@@ -82,22 +83,37 @@ func _strike(universe: Universe, comet: Comet, planet: Planet) -> void:
 	else:
 		scar(universe, planet, 0.08, Dice.new(comet.look_seed))
 	var aimed_at: int = universe.chronicle.entry(comet.entry_id).body_ids[1]
-	var entry: int = universe.record("comet_strikes", 2, [planet.id, comet.id], [comet.entry_id], {
+	var facts: Dictionary = {
 		"sent": comet.sent, "on": surfaces[planet.surface], "aimed_at": aimed_at,
 		"water_before": before, "water_after": planet.water,
-	})
+	}
+	if universe.has_life():
+		facts["life_before"] = planet.biosphere.vigour
+		facts["life_after"] = planet.biosphere.vigour * (1.0 - harm)
+	var entry: int = universe.record("comet_strikes", 2, [planet.id, comet.id], [comet.entry_id], facts)
 	if planet.is_rock():
 		planet.marks["water"] = entry
 		planet.marks["dust"] = entry
+		LifeRule.die_back(universe, planet, "dust", harm, [entry])
 	universe.remove_body(comet, "struck", planet.id, entry)
 
 
-static func scar(universe: Universe, planet: Planet, size: float, dice: Dice) -> void:
+static func scar(universe: Universe, planet: Planet, size: float, dice: Dice, kind: Scar.Kind = Scar.Kind.CRATER) -> void:
 	var mark: Scar = Scar.new()
 	mark.latitude = dice.between(-60.0, 60.0)
 	mark.longitude = dice.between(-180.0, 180.0)
 	mark.size = size
+	mark.kind = kind
 	mark.step = universe.clock.step
 	planet.scars.append(mark)
 	if planet.scars.size() > Planet.SCARS_KEPT:
-		planet.scars.pop_front()
+		planet.scars.remove_at(_faintest(planet.scars) if universe.has_life() else 0)
+
+
+## Large marks outlast small ones. Never the newest, which is still being looked at.
+static func _faintest(scars: Array[Scar]) -> int:
+	var best: int = 0
+	for i: int in scars.size() - 1:
+		if scars[i].size < scars[best].size:
+			best = i
+	return best
