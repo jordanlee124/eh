@@ -27,9 +27,12 @@ func step(universe: Universe) -> void:
 
 
 func _change(universe: Universe, planet: Planet, sunlit: float) -> void:
-	planet.molten = maxf(0.0, planet.molten - 0.011 / (0.35 + planet.mass))
+	planet.molten = maxf(0.0, planet.molten - 0.03 / (0.35 + planet.mass))
 	planet.air += (planet.usual_air - planet.air) * 0.02
 	planet.heat = sunlit + 33.0 * sqrt(planet.air) - 30.0 * planet.dust + 700.0 * planet.molten
+	if planet.air < 0.05 and planet.heat > THAWS:
+		# With no air to hold it, water is lost to space.
+		planet.water = maxf(0.0, planet.water - 0.002)
 	if planet.surface == Planet.Surface.MOLTEN:
 		if planet.molten < 0.12 and planet.is_world:
 			_cool(universe, planet, sunlit)
@@ -80,9 +83,11 @@ func _settle_water(universe: Universe, planet: Planet) -> void:
 			elif heat > THAWS and planet.air > 0.05:
 				_begin_oceans(universe, planet)
 		Planet.Surface.FROZEN:
-			if heat > THAWS and planet.air > 0.05:
+			if heat > THAWS and planet.air > 0.05 and not planet.marks.has("oceans"):
+				_begin_oceans(universe, planet)
+			elif heat > THAWS and planet.air > 0.05:
 				planet.surface = Planet.Surface.OCEAN
-				planet.marks["thaw"] = universe.record("world_thaws", 3, [planet.id], [air, brighter, planet.marks.get("freeze", planet.marks["crust"])])
+				planet.marks["thaw"] = universe.record("world_thaws", 3, [planet.id], [air, brighter, planet.marks.get("freeze", -1)])
 		Planet.Surface.OCEAN:
 			if heat < FREEZES:
 				planet.surface = Planet.Surface.FROZEN

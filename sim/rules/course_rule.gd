@@ -76,7 +76,7 @@ func _strike(universe: Universe, comet: Comet, planet: Planet) -> void:
 	var surfaces: Array[String] = ["molten", "dry", "ocean", "frozen", "steam", "gas"]
 	var before: float = planet.water
 	if planet.is_rock():
-		planet.water = minf(1.0, planet.water + comet.ice)
+		planet.water += comet.ice * (1.0 - planet.water)
 		planet.dust = minf(1.0, planet.dust + 0.45)
 		scar(universe, planet, comet.ice * 0.8, Dice.new(comet.look_seed))
 	else:

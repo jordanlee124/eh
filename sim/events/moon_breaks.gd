@@ -8,7 +8,10 @@ func name() -> String:
 
 
 func fit(universe: Universe) -> float:
-	return 0.3 if _candidate(universe) else 0.0
+	var ringed: int = 0
+	for planet: Planet in universe.planets:
+		ringed += 1 if planet.rings > 0.0 else 0
+	return 0.2 if ringed < 2 and _candidate(universe) else 0.0
 
 
 func happen(universe: Universe) -> void:
