@@ -70,7 +70,7 @@ func _state(one: Species) -> String:
 		return "%s, %s. Died out after %s" % [world, Teller.age(_end.year).to_lower(), LifeTeller.years(_end.year - _birth.year)]
 	if one == null or one.hidden:
 		return "%s. Not seen for %s" % [world, LifeTeller.years(_teller.universe.clock.year() - _hidden_entry().year)]
-	return "%s in %s, %s" % ["Hunters" if one.hunts() else "Grazers", LifeTeller.PLACES[Species.home_word(one.home)], world]
+	return "%s %s, %s" % ["Hunters" if one.hunts() else "Grazers", LifeTeller.AT[Species.home_word(one.home)], world]
 
 
 func _hidden_entry() -> LogEntry:
@@ -193,12 +193,12 @@ func _look_ahead(one: Species) -> void:
 		var prey: Species = universe.find_species(one.prey_id)
 		if prey == null or prey.hidden:
 			unsettled.append("What they lived on is gone, and they have not found anything else.")
-		elif not prey.can_be_caught() or prey.home != one.home:
+		elif not prey.can_be_caught(one) or prey.home != one.home:
 			unsettled.append("%s are out of their reach now. They will have to find something else." % Teller.capital(LifeTeller.the(_teller, prey.id)))
 	for other: Species in living:
-		if other.prey_id == id and one.can_be_caught():
+		if other.prey_id == id and one.can_be_caught(other):
 			unsettled.append("Nothing protects them from %s yet." % LifeTeller.the(_teller, other.id))
-		if other != one and other.home == one.home and not other.hunts() and not one.hunts() and other.partner_id != id and one.partner_id != other.id:
+		if other != one and other.home == one.home and not other.hunts() and not one.hunts() and other.partner_id != id and one.partner_id != other.id and not one.at_peace_with.has(other.id):
 			unsettled.append("They and %s want the same food, and there may not be enough for both." % LifeTeller.the(_teller, other.id))
 	if one.numbers < 0.3:
 		unsettled.append("There are not many of them. The next bad time could be the last.")

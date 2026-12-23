@@ -81,6 +81,9 @@ func _read_planet(planet: Planet) -> void:
 		return
 	var kinds: Array[String] = ["Molten world", "Dry world", "Ocean world", "Frozen world", "Steam world", "Gas giant"]
 	var bits: Array[String] = ["Ice giant" if planet.kind == Planet.Kind.ICE_GIANT else kinds[planet.surface]]
+	if planet.biosphere.is_alive():
+		var stage: Biosphere.Stage = planet.biosphere.stage
+		bits.append("alive" if stage == Biosphere.Stage.MICROBES else ("blue sky" if stage == Biosphere.Stage.OXYGEN else "covered in %s" % LifeTeller.COVER[planet.biosphere.form_name()]))
 	if universe.clock.era() >= Clock.Era.SETTLED:
 		bits.append(_place_in_line(planet))
 	var moon_count: int = universe.moons_of(id).size()
@@ -108,17 +111,20 @@ func _sum_up(planet: Planet) -> String:
 	var star: String = _teller.link(universe.star.id)
 	if planet.course:
 		return "It was one of ours. It is leaving now."
+	var alive: String = _sum_up_life(planet)
 	var seas: LogEntry = _last("oceans_begin")
 	if seas:
 		for cause: int in seas.causes:
 			var bringer: LogEntry = universe.chronicle.entry(cause)
 			if bringer.kind == "comet_strikes" and bringer.facts["sent"]:
 				return "There %s sea here because you sent one comet." % ("is a" if planet.surface == Planet.Surface.OCEAN else "was a")
+	if alive != "":
+		return alive
 	if _count("oceans_boil") > 0:
 		return "It had seas once. Now they are its sky."
 	var frozen: int = _count("world_freezes")
 	if frozen > 1:
-		return "It cannot make up its mind. It has frozen over %s times." % Teller.number(frozen)
+		return "It cannot make up its mind. It has frozen over %s." % Teller.times(frozen)
 	if planet.surface == Planet.Surface.FROZEN:
 		return "It had a sea and the sea is still there, under the ice." if frozen == 1 else "Whatever water it has, it has as stone."
 	var eaten: Array[String] = _named_worlds_taken()
@@ -141,6 +147,29 @@ func _sum_up(planet: Planet) -> String:
 	if planet.surface == Planet.Surface.MOLTEN:
 		return "Still too hot to have a surface."
 	return "Bare rock, and quiet. Nothing has happened here that could not happen again."
+
+
+## Empty when it has never had life.
+func _sum_up_life(planet: Planet) -> String:
+	var began: LogEntry = _last("life_begins")
+	if began == null:
+		return ""
+	var ended: LogEntry = _last("life_ends")
+	if not planet.biosphere.is_alive():
+		return "Something lived here once, for %s." % LifeTeller.years(ended.year - began.year) if ended else ""
+	if began.facts["where"] == "rock" and began.body_ids.size() > 1:
+		return "What lives here came from %s, inside a stone." % _teller.link(began.body_ids[1])
+	var died: int = 0
+	for entry: LogEntry in moments:
+		if entry.kind == "life_dies_back" and entry.facts["lost"] > 0.55:
+			died += 1
+	if died > 1:
+		return "Life here has nearly ended %s, and is still going." % Teller.times(died)
+	var others: int = 0
+	for other: Planet in _teller.universe.worlds():
+		if other != planet and other.biosphere.is_alive():
+			others += 1
+	return "The only place here where anything is alive." if others == 0 else "One of %s places here where something is alive." % Teller.number(others + 1)
 
 
 func _read_lost() -> void:

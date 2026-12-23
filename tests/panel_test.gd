@@ -21,9 +21,64 @@ func _initialize() -> void:
 func _play() -> void:
 	for shape: Vector2i in [Vector2i(1280, 720), Vector2i(390, 844)]:
 		root.size = shape
-		await _pages("wide" if shape.x > shape.y else "phone")
+		var name: String = "wide" if shape.x > shape.y else "phone"
+		await _old_universe(name)
+		await _living_world(name)
+		await _pages(name)
 	print("FAILED %d" % _failures if _failures else "All good")
 	quit(1 if _failures else 0)
+
+
+## A universe from before there was life asks once, and changes only on a yes.
+func _old_universe(shape: String) -> void:
+	DirAccess.remove_absolute(LogPanel.ASKED_FILE)
+	_universe = Universe.restore(SaveGame.unpack(FileAccess.get_file_as_string("res://tests/fixtures/phase_one_5.save"))["state"])
+	_panel = load("res://ui/log_panel.tscn").instantiate()
+	_panel.save_game = SaveGame.new(FOLDER)
+	root.add_child(_panel)
+	_panel.show_universe(_universe)
+	_panel.show_progress(1.0)
+	await _picture(shape + "-0-asks")
+	await _press("Leave it as it is")
+	_expect(_universe.life_from < 0 and not _panel._sheet.visible, "a no was not taken")
+	_panel.show_progress(1.0)
+	_expect(not _panel._sheet.visible, "it asked twice")
+	await _press("Log")
+	await _press("Let life in")
+	_expect(_universe.life_from < 0, "life came in before the yes")
+	await _press("Let life in")
+	_expect(_universe.life_from == _universe.clock.step + 1, "a yes was not taken")
+	_expect(_panel.save_game.load_universe().life_from >= 0, "the yes was not saved")
+	_panel.queue_free()
+	await process_frame
+
+
+## A world with creatures: its parts, and a creature's own story.
+func _living_world(shape: String) -> void:
+	_chosen.clear()
+	_universe = Universe.begin(5)
+	_universe.jump(36000)
+	_panel = load("res://ui/log_panel.tscn").instantiate()
+	_panel.save_game = SaveGame.new(FOLDER)
+	_panel.body_chosen.connect(func(id: int) -> void: _chosen.append(id))
+	root.add_child(_panel)
+	_panel.show_universe(_universe)
+	_panel.show_away(_universe, 30000)
+	await _picture(shape + "-10-away-living")
+	var creature: Species = _universe.species[-1]
+	_panel.select(creature.planet_id)
+	await _picture(shape + "-11-living-world")
+	await _press("What lives there")
+	await _picture(shape + "-12-life")
+	_panel._sheet.followed.emit(str(creature.id))
+	_expect(_chosen[-1] == creature.planet_id, "a creature's name did not lead to its world")
+	await _picture(shape + "-13-creature")
+	await _press("Back")
+	await _press("Back")
+	await _press("Its seas")
+	await _picture(shape + "-14-seas")
+	_panel.queue_free()
+	await process_frame
 
 
 func _pages(shape: String) -> void:

@@ -39,15 +39,15 @@ func _read(universe: Universe) -> void:
 		for later: LogEntry in teller.came_of(entry):
 			_expect(later.id > entry.id, "%s led to something earlier" % entry.kind)
 	for id: int in universe.next_id:
-		var is_body: bool = universe.body(id) != null or universe.fates.has(id)
+		var is_body: bool = universe.body(id) != null or universe.fates.has(id) or universe.find_species(id) != null
 		if not is_body:
 			continue
-		var story: BodyStory = BodyStory.of(teller, id)
-		_check(universe, story.title, "title")
-		_check(universe, story.state, "state of %d at %d" % [id, universe.clock.step])
-		_check(universe, story.line, "line of %d at %d" % [id, universe.clock.step])
-		for one: String in story.unsettled:
-			_check(universe, one, "unsettled")
+		var story: Story = Story.open(teller, str(id))
+		_check_story(universe, story)
+		for part: String in story.parts:
+			_check_story(universe, Story.open(teller, part))
+	for words: String in LifeTeller.since(teller, universe.clock.step - 2000):
+		_check(universe, words, "since")
 	for since: int in [0, 360, universe.clock.step - 500]:
 		var told: Array[LogEntry] = teller.most_telling(since)
 		_expect(told.size() <= 3, "too much to tell")
@@ -55,12 +55,20 @@ func _read(universe: Universe) -> void:
 			_expect(entry.step > since, "told something old")
 
 
+func _check_story(universe: Universe, story: Story) -> void:
+	_check(universe, story.title, "title")
+	_check(universe, story.state, "state of %s at %d" % [story.title, universe.clock.step])
+	_check(universe, story.line, "line of %s at %d" % [story.title, universe.clock.step])
+	for one: String in story.unsettled + story.notes:
+		_check(universe, one, "unsettled or note")
+
+
 func _check(universe: Universe, words: String, what: String, may_be_empty: bool = false) -> void:
 	if words == "":
 		_expect(may_be_empty, "seed %d: nothing to say for %s" % [universe.seed, what])
 		return
 	var bare: String = Teller.without_links(words)
-	for bad: String in ["%", "{", "[", "<null>", "  ", "a a ", " .", "nameless clump and a", "one worlds", "one times"]:
+	for bad: String in ["%", "{", "[", "<null>", "  ", "a a ", " .", "nameless clump and a", "one worlds", "one times", "the the ", "the a "]:
 		if bad == "%" and what.begins_with("state"):
 			continue
 		_expect(not bare.contains(bad), "seed %d %s: %s" % [universe.seed, what, bare])

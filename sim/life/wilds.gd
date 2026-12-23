@@ -24,12 +24,24 @@ func now() -> int:
 	return universe.clock.step
 
 
+## Ice well down from the poles, in an age of it.
 func is_cold() -> bool:
-	return planet.ice_cover > 0.3
+	return cold_since() >= 0 and planet.ice_cover > 0.2
+
+
+## The entry in which the present cold began, or -1.
+func cold_since() -> int:
+	if is_frozen():
+		return planet.marks.get("freeze", -1)
+	return planet.marks["ice_age"] if ClimateRule.in_ice_age(planet) else -1
+
+
+func is_frozen() -> bool:
+	return planet.surface == Planet.Surface.FROZEN
 
 
 func has_plants() -> bool:
-	return planet.biosphere.stage >= Biosphere.Stage.PLANTS and planet.surface != Planet.Surface.FROZEN
+	return planet.biosphere.stage >= Biosphere.Stage.PLANTS and not is_frozen()
 
 
 func has_room() -> bool:
@@ -50,6 +62,19 @@ func hunter_of(one: Species) -> Species:
 
 func neighbours(one: Species) -> Array[Species]:
 	return living.filter(func(other: Species) -> bool: return other != one and other.home == one.home)
+
+
+## Pairs that want the same food in the same place, older first.
+func rivals() -> Array[Array]:
+	var found: Array[Array] = []
+	for i: int in living.size():
+		for j: int in range(i + 1, living.size()):
+			var a: Species = living[i]
+			var b: Species = living[j]
+			var leaning: bool = a.partner_id == b.id or b.partner_id == a.id
+			if a.home == b.home and not a.hunts() and not b.hunts() and not leaning and not a.at_peace_with.has(b.id):
+				found.append([a, b])
+	return found
 
 
 ## Homes a kind could spread into from its own.
@@ -144,6 +169,6 @@ func new_gift(one: Species, wanted: Array = []) -> int:
 	for gift: int in Species.Gift.values():
 		var clashes: bool = (gift == Species.Gift.SMALL and one.has(Species.Gift.HUGE)) or (gift == Species.Gift.HUGE and one.has(Species.Gift.SMALL))
 		var out_of_place: bool = gift == Species.Gift.GLOWS and one.home != Species.Home.DEEP
-		if (wanted.is_empty() or wanted.has(gift)) and not one.has(gift) and not clashes and not out_of_place:
+		if (wanted.is_empty() or wanted.has(gift)) and not one.has(gift) and not one.once_had.has(gift) and not clashes and not out_of_place:
 			choices.append(gift)
 	return choices[dice.whole(0, choices.size() - 1)] if not choices.is_empty() else -1

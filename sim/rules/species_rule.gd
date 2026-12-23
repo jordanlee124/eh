@@ -9,7 +9,7 @@ const GRACE: int = 90
 const FORGOTTEN: int = 6000
 
 var _events: Array[WildEvent] = [
-	NewKind.new(), NewHunter.new(), CutOff.new(), Hardens.new(), MovesHome.new(), CrowdedOut.new(),
+	NewKind.new(), NewHunter.new(), CutOff.new(), Hardens.new(), MovesHome.new(), TakesTurns.new(), CrowdedOut.new(),
 	HuntedOut.new(), EatsTooMuch.new(), PairsUp.new(), SeenAgain.new(),
 ]
 
@@ -21,7 +21,7 @@ func step(universe: Universe) -> void:
 		return
 	_mourn_lost_worlds(universe)
 	for planet: Planet in universe.worlds():
-		if planet.biosphere.stage >= Biosphere.Stage.ANIMALS and not planet.course:
+		if not planet.course and not universe.species_of(planet.id, true).is_empty() or planet.biosphere.stage >= Biosphere.Stage.ANIMALS:
 			_live(universe, planet)
 
 
@@ -34,7 +34,8 @@ func _live(universe: Universe, planet: Planet) -> void:
 			Wildlife.forget(universe, one)
 	if _lean_on_each_other(wilds):
 		return
-	if wilds.now() < wildlife.next_steps.get(planet.id, 0):
+	# After a great extinction the few that are left only hold on, until there is food for herds again.
+	if planet.biosphere.stage < Biosphere.Stage.ANIMALS or wilds.now() < wildlife.next_steps.get(planet.id, 0):
 		return
 	var weights: Array[float] = []
 	for event: WildEvent in _events:
@@ -55,7 +56,7 @@ func _rested(wilds: Wilds, event: WildEvent) -> float:
 
 ## In the same step as the disaster, so that they are told together.
 func _meet_disaster(universe: Universe, planet: Planet) -> void:
-	if planet.biosphere.stage < Biosphere.Stage.ANIMALS:
+	if not planet.biosphere.is_alive():
 		_end_all(universe, planet)
 		return
 	var wildlife: Wildlife = universe.wildlife
@@ -64,7 +65,8 @@ func _meet_disaster(universe: Universe, planet: Planet) -> void:
 		return
 	wildlife.lived_through[planet.id] = dieback
 	var wilds: Wilds = Wilds.new(universe, planet)
-	_live_through(wilds, universe.chronicle.entry(dieback))
+	if not wilds.living.is_empty():
+		_live_through(wilds, universe.chronicle.entry(dieback))
 	wildlife.next_steps[planet.id] = wilds.now() + wilds.dice.whole(120, 300)
 
 
@@ -74,12 +76,16 @@ func _live_through(wilds: Wilds, disaster: LogEntry) -> void:
 	var luckiest: Species = null
 	for one: Species in wilds.living:
 		rolls[one.id] = wilds.dice.unit() - _risk(one, by, disaster.facts["lost"], true)
+		if wilds.is_frozen() and one.home in [Species.Home.SHORE, Species.Home.LAND]:
+			# There is no shore, and nothing grows on the land.
+			rolls[one.id] -= 1.0
 		if luckiest == null or rolls[one.id] > rolls[luckiest.id]:
 			luckiest = one
+	var through: Array[Species] = []
 	for one: Species in wilds.living.duplicate():
 		# The animals as a whole came through, so at least one kind did.
 		if rolls[one.id] >= 0.0 or one == luckiest:
-			_endure(wilds, one, disaster, rolls[one.id])
+			through.append(one)
 		elif wilds.dice.chance(0.3):
 			one.hidden = true
 			one.numbers = 0.02
@@ -88,6 +94,13 @@ func _live_through(wilds: Wilds, disaster: LogEntry) -> void:
 		else:
 			wilds.living.erase(one)
 			Wildlife.end(wilds.universe, one, by, 1, [disaster.id])
+	# Told last, when it is known whether anything else is left.
+	for one: Species in through:
+		_endure(wilds, one, disaster, rolls[one.id])
+		if wilds.is_frozen() and one.home in [Species.Home.SHORE, Species.Home.LAND]:
+			var from: String = Species.home_word(one.home)
+			one.home = Species.Home.ICE
+			one.marks["home"] = wilds.universe.record("species_moves", 1, [one.id, wilds.planet.id], [wilds.planet.marks["freeze"]], {"from": from, "to": "ice", "why": "ice"})
 
 
 ## The share of such kinds that would be lost.
@@ -110,7 +123,6 @@ func _shield(one: Species, by: String) -> int:
 
 
 func _endure(wilds: Wilds, one: Species, disaster: LogEntry, spare: float) -> void:
-	one.numbers *= 0.4
 	var by: String = disaster.facts["by"]
 	var lost: float = disaster.facts["lost"]
 	# Credit goes to a gift or the deep only when it would have been lost without them.
@@ -118,6 +130,7 @@ func _endure(wilds: Wilds, one: Species, disaster: LogEntry, spare: float) -> vo
 	var thanks: String = "luck"
 	if roll < _risk(one, by, lost, false) and spare >= 0.0:
 		thanks = Species.gift_word(_shield(one, by)) if _shield(one, by) >= 0 else "deep"
+	one.numbers *= 0.4
 	one.marks["low"] = wilds.universe.record("species_endures", 1, [one.id, wilds.planet.id], [disaster.id, one.marks["gift"] if _shield(one, by) >= 0 and thanks != "luck" else -1], {
 		"by": by, "thanks": thanks, "alone": wilds.living.size() == 1,
 	})
@@ -138,7 +151,7 @@ func _latest_disaster(universe: Universe, planet: Planet) -> LogEntry:
 	for i: int in range(entries.size() - 1, -1, -1):
 		if universe.clock.step - entries[i].step > EVERY:
 			break
-		if entries[i].kind in ["life_ends", "life_dies_back"] and entries[i].body_ids[0] == planet.id:
+		if entries[i].kind == "life_ends" and entries[i].body_ids[0] == planet.id:
 			return entries[i]
 	return null
 
@@ -173,7 +186,7 @@ func _why_out_of_reach(wilds: Wilds, hunter: Species) -> int:
 	var prey: Species = wilds.universe.find_species(hunter.prey_id)
 	if prey == null or prey.hidden:
 		return _why_gone(wilds, hunter.prey_id)
-	if not prey.can_be_caught():
+	if not prey.can_be_caught(hunter):
 		return prey.marks["gift"]
 	return prey.marks["home"] if prey.home != hunter.home else -1
 
@@ -193,8 +206,15 @@ func _why_gone(wilds: Wilds, lost_id: int) -> int:
 func _lose_prey(wilds: Wilds, one: Species) -> void:
 	var gone: int = one.prey_id
 	var why: int = _why_out_of_reach(wilds, one)
+	var prey: Species = wilds.universe.find_species(gone)
+	if prey and not prey.hidden:
+		var in_the_way: int = prey.keeps_off_with(one)
+		if in_the_way >= 0 and in_the_way != Species.Gift.ARMOUR and wilds.dice.chance(0.4):
+			one.gain(in_the_way as Species.Gift)
+			one.marks["gift"] = wilds.universe.record("species_changes", 2, [one.id, wilds.planet.id, gone], [why], {"gift": Species.gift_word(in_the_way), "why": "chase"})
+			return
 	var others: Array[Species] = wilds.living.filter(func(other: Species) -> bool:
-		return other != one and other.id != gone and not other.hunts() and other.can_be_caught() and wilds.hunter_of(other) == null)
+		return other != one and other.id != gone and not other.hunts() and other.can_be_caught(one) and wilds.hunter_of(other) == null)
 	if not others.is_empty() and wilds.dice.chance(0.45):
 		var next: Species = wilds.pick(others)
 		one.prey_id = next.id

@@ -19,4 +19,4 @@ func happen(wilds: Wilds) -> void:
 
 
 func _victims(wilds: Wilds) -> Array[Species]:
-	return wilds.living.filter(func(one: Species) -> bool: return one.can_be_caught() and wilds.hunter_of(one) != null)
+	return wilds.living.filter(func(one: Species) -> bool: return wilds.hunter_of(one) != null and one.can_be_caught(wilds.hunter_of(one)))

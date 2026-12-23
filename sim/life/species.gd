@@ -12,7 +12,7 @@ const SHIELDS: Dictionary[String, Array] = {
 	"cold": [Gift.WARM, Gift.SLEEPS, Gift.WANDERS],
 	"heat": [Gift.BURROWS, Gift.WANDERS],
 	"dust": [Gift.SLEEPS, Gift.BURROWS, Gift.SMALL],
-	"volcanoes": [Gift.BURROWS, Gift.SMALL],
+	"lava": [Gift.BURROWS, Gift.SMALL],
 	"thin_air": [Gift.SLEEPS, Gift.SMALL],
 	"poison_air": [Gift.SLEEPS, Gift.BURROWS],
 }
@@ -32,10 +32,14 @@ var food: Food = Food.GRAZES
 var shape: Shape = Shape.SHELL
 ## Oldest first.
 var gifts: Array[int] = []
+## Every gift it has ever gained by itself, so that it never learns the same thing twice.
+var once_had: Array[int] = []
 ## What a hunter lives on, or -1.
 var prey_id: int = -1
 ## Another kind it depends on, or -1.
 var partner_id: int = -1
+## Kinds that want the same food, but have found a way to share it.
+var at_peace_with: Array[int] = []
 ## 0 to 1. About 0.5 is ordinary.
 var numbers: float = 0.3
 ## Still alive, but so few that nobody has seen one. Views should not show it.
@@ -52,15 +56,22 @@ func hunts() -> bool:
 	return food == Food.HUNTS
 
 
-func can_be_caught() -> bool:
+## A digger can follow a digger, and a giant can bring down a giant. Nothing gets through plates.
+func can_be_caught(by: Species = null) -> bool:
+	return keeps_off_with(by) < 0
+
+
+## The gift that keeps this hunter off, or any hunter when none is given. -1 when nothing does.
+func keeps_off_with(hunter: Species = null) -> int:
 	for gift: Gift in DEFENCES:
-		if has(gift):
-			return false
-	return true
+		if has(gift) and not (hunter and gift != Gift.ARMOUR and hunter.has(gift)):
+			return gift
+	return -1
 
 
 func gain(gift: Gift) -> void:
 	gifts.append(gift)
+	once_had.append(gift)
 	if gifts.size() > GIFTS_KEPT:
 		gifts.pop_front()
 

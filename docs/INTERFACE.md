@@ -110,10 +110,11 @@ An entry has a `kind`, `body_ids` (main one first), `causes`, a `weight` from 1 
 | `life_moves_ashore` | planet | `form`; `tides`: bool, a large moon hurried it; `from_stage` |
 | `animals_appear` | planet | `form`: what they live among |
 | `life_dies_back` | planet | `by`: cold, heat, dust, lava, thin_air or poison_air; `lost`: 0 to 1; `left`: seas, deep, shore, land or ice; `stage_before`, `stage_after`, `form_before` |
-| `life_recovers` | planet | `form`; `before`: the old form |
+| `life_recovers` | planet | `form`; `before`: the old form; `left`: where it came back from; `tint` |
+| `land_changes` | planet | `form`, `before` |
 | `life_ends` | planet | `by`; `stage_before` |
 | `ice_advances`, `ice_retreats` | planet | |
-| `lava_floods` | planet | |
+| `lava_floods` | planet | `size`: 0 to 1 |
 | `great_storm`, `dust_storm` | planet | |
 | `shield_fails` | planet | |
 | `life_let_in` | star | |
@@ -129,7 +130,10 @@ On a lifeless world its `stage` is `NONE`. `microbes`, `plants`, `animals` and `
 Only `MOSS`, `FOREST` and `GRASSLAND` cover land. The view decides where the land is.
 `Scar.kind` is a crater or a lava field.
 
-Marks added for causes: `life`, `oxygen`, `plants`, `animals`, `dieback`, `ice_age`, `lava`, `shield`.
+In about a third of new universes, `plan.heir_id` is a frozen world that thaws around the time the first living world boils.
+
+Marks added for causes: `life`, `oxygen`, `plants`, `animals`, `dieback`, `recovery`, `land`, `ice_age`, `chill`, `lava`, `shield`.
+`biosphere.refuge` is where life is holding on after an extinction, and empty in good times.
 
 Rules run in this order: star, birth, courses, worlds, climate, life, species, then the director.
 `ClimateRule`, `LifeRule` and `SpeciesRule` are `LivingRule`s. Each living world, and `SpeciesRule`, rolls its own dice.

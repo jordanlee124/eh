@@ -8,7 +8,7 @@ const DIGESTS: Dictionary[int, Array] = {
 	7: ["f58c4d59e38072a48212857eedcfc40e13a6856371db48172bc58bae542809f3", "00e96106e24ae646eae706b93d8c791be049c4e3f82b075775ad912823cbcc4f"],
 }
 const NEW_ON_UNIVERSE: Array[String] = ["life_from", "species", "wildlife", "chosen_names"]
-const NEW_ON_PLANET: Array[String] = ["haze", "oxygen", "clouds", "weather", "magnetism", "warmth", "biosphere"]
+const NEW_ON_PLANET: Array[String] = ["haze", "oxygen", "clouds", "weather", "magnetism", "warmth", "warmth_goal", "biosphere"]
 
 var _failures: int = 0
 
@@ -56,6 +56,7 @@ func _old_digest(universe: Universe) -> String:
 	var state: Dictionary = universe.save_state()
 	for name: String in NEW_ON_UNIVERSE:
 		state.erase(name)
+	state["plan"].erase("heir_id")
 	for planet: Dictionary in state["planets"]:
 		for name: String in NEW_ON_PLANET:
 			planet.erase(name)

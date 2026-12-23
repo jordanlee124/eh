@@ -63,7 +63,7 @@ func _belongs(entry: LogEntry) -> bool:
 			return _part == ICE and entry.facts["why"] == "ice"
 		return false
 	if entry.kind == "comet_strikes":
-		return entry.facts["water_after"] > entry.facts["water_before"]
+		return _part == SEAS and entry.facts["water_after"] > entry.facts["water_before"]
 	if entry.kind == "life_dies_back" and _part == ICE:
 		return entry.facts["by"] == "cold"
 	return MOMENTS[_part].has(entry.kind)
@@ -120,19 +120,16 @@ func _read_ice(planet: Planet) -> void:
 	var closed: int = _count("world_freezes")
 	var came: int = _count("ice_advances")
 	if closed == 0:
-		line = "It has come down from the poles %s, and has never met in the middle." % _times(came)
+		line = "It has come down from the poles %s, and has never met in the middle." % Teller.times(came)
 	elif planet.surface == Planet.Surface.FROZEN:
-		line = "It has closed over everything%s. The sea is still under it." % ("" if closed == 1 else " " + _times(closed))
+		line = "It has closed over everything%s. The sea is still under it." % ("" if closed == 1 else " " + Teller.times(closed))
 	else:
-		line = "It has closed over everything %s, and let go again." % _times(closed)
+		line = "It has closed over everything %s, and let go again." % Teller.times(closed)
 	var here: Array[int] = _creatures_in([Species.Home.ICE])
 	if not here.is_empty():
 		notes.append("Along its edge: " + _links(here))
 	unsettled = Forecast.of_heat(planet)
 
-
-static func _times(count: int) -> String:
-	return ["never", "once", "twice"][count] if count < 3 else "%s times" % Teller.number(count)
 
 
 # --- Life -------------------------------------------------------------------
@@ -177,10 +174,10 @@ func _sum_up_life(planet: Planet, known: int, lost: int) -> String:
 	if planet and not planet.biosphere.is_alive():
 		return "It lived for %s. Nothing there remembers it." % LifeTeller.years(_last("life_ends").year - _last("life_begins").year) if _last("life_ends") else "It is quiet now."
 	if starts > 1:
-		return "It has had to begin %s." % _times(starts)
+		return "It has had to begin %s." % Teller.times(starts)
 	var died: int = _great_deaths()
 	if died > 1:
-		return "It has nearly ended %s, and come back different each time." % _times(died) if _count("life_recovers") >= died else "It has nearly ended %s." % _times(died)
+		return "It has nearly ended %s, and come back different each time." % Teller.times(died) if _count("life_recovers") >= died else "It has nearly ended %s." % Teller.times(died)
 	if known > 3:
 		return "%s kinds of animal have had a name here. %s still about." % [Teller.number(known).capitalize(), "%s %s" % [Teller.number(known - lost).capitalize(), "is" if known - lost == 1 else "are"]]
 	if died == 1:

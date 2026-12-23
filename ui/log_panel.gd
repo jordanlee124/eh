@@ -16,6 +16,9 @@ const IDLE_SECONDS: float = 20.0
 const LOG_PAGE: int = 25
 const TREMBLE: Color = Color("e8a3b8")
 
+## Which universes have been asked about letting life in, so that nobody is asked twice.
+const ASKED_FILE: String = "user://asked.cfg"
+
 ## Set by Game. Without it, the buttons for copies don't show.
 var save_game: SaveGame
 
@@ -28,14 +31,16 @@ var _comet_button: Button = Look.button("Comet", Look.GOLD)
 var _waiting: Label = Look.over_sky(24, Look.INK)
 var _sheet: Sheet = Sheet.new()
 var _headline: LogEntry
+## True while a universe begun before there was life is being asked about it for the first time.
+var _asking: bool = false
 var _queue: Array[LogEntry] = []
 var _news_age: float = 0.0
 var _idle: float = 0.0
 var _covering: Vector2 = Vector2(-1.0, -1.0)
-## The body whose story is open, or -1.
-var _open_id: int = -1
-## Stories to go back through.
-var _trail: Array[int] = []
+## The key of the story that is open, or empty. See Story.open.
+var _open_key: String = ""
+## Keys of stories to go back through.
+var _trail: Array[String] = []
 
 
 func _ready() -> void:
@@ -56,7 +61,7 @@ func _ready() -> void:
 	_comet_button.pressed.connect(_open_comet)
 	_sheet.closed.connect(close)
 	_sheet.minimum_size_changed.connect(_lay_out, CONNECT_DEFERRED)
-	_sheet.followed.connect(func(key: String) -> void: _follow(int(key)))
+	_sheet.followed.connect(func(key: String) -> void: _follow(key))
 	_sheet.went_back.connect(_go_back)
 	get_window().size_changed.connect(_fit)
 	_fit()
@@ -85,7 +90,7 @@ func select(body_id: int) -> void:
 		close()
 		return
 	_trail.clear()
-	_tell_story(body_id)
+	_tell_story(str(body_id))
 
 
 ## The two or three things most worth knowing since from_step. Call it after catching up.
@@ -99,10 +104,14 @@ func show_away(universe: Universe, from_step: int) -> void:
 	_leave_story()
 	_sheet.start("While you were away", "%s here, %s there" % [Teller.span(gone), _years(universe.clock.year() - before.year())])
 	var told: Array[LogEntry] = _teller.most_telling(from_step)
+	for words: String in LifeTeller.since(_teller, from_step).slice(0, 2):
+		_sheet.say(_linked(words), 19, Look.GOLD)
 	for entry: LogEntry in told:
-		_moment(entry)
+		_moment(entry, true, told)
 	if told.is_empty():
 		_sheet.say("Nothing you would notice from here. It all kept turning.", 18, Look.SOFT)
+	if _asking:
+		_ask_about_life()
 	if universe.can_nudge():
 		_sheet.offer("Today's comet is ready", Look.GOLD, _open_comet)
 	_sheet.offer("Everything since then", Look.SOFT, func() -> void: _open_log(LOG_PAGE, from_step))
@@ -113,11 +122,15 @@ func show_away(universe: Universe, from_step: int) -> void:
 func show_progress(done: float) -> void:
 	_waiting.visible = done < 1.0
 	if _universe:
+		if done >= 1.0 and _can_let_life_in() and not _was_asked():
+			_asking = true
+			_open_life()
 		_waiting.text = "Working out what happened\n%s" % Teller.age(_universe.clock.year())
 	_fit()
 
 
 func close() -> void:
+	_asking = false
 	_leave_story()
 	_sheet.visible = false
 	_fit()
@@ -192,6 +205,8 @@ func _open_log(count: int, since: int = -1) -> void:
 		var row: BoxContainer = _sheet.group(true)
 		_sheet.offer("Keep a copy", Look.SOFT, _keep_copy, row)
 		_sheet.offer("Open a copy", Look.SOFT, _open_copy, row)
+	if _can_let_life_in():
+		_sheet.offer("Let life in", Look.GOLD, _open_life)
 	var shown: int = 0
 	var entries: Array[LogEntry] = _teller.latest(count + 1)
 	for entry: LogEntry in entries:
@@ -202,6 +217,42 @@ func _open_log(count: int, since: int = -1) -> void:
 	if entries.size() > count or since >= 0:
 		_sheet.offer("Earlier", Look.GOLD, func() -> void: _open_log(count + LOG_PAGE))
 	_fit()
+
+
+## For a universe that began under the first rules. Nothing changes in it without a yes.
+func _open_life() -> void:
+	_leave_story()
+	_sheet.start("Something new is possible", "")
+	_ask_about_life()
+	_fit()
+
+
+func _ask_about_life() -> void:
+	_sheet.say("This universe began before worlds could come alive. If you like, they can from now on.", 19)
+	_sheet.say("Everything that has happened stays as it was. It cannot be undone, and a copy from the log would keep things as they are now.", 16, Look.SOFT)
+	_sheet.offer("Let life in", Look.GOLD, _let_life_in)
+	_sheet.offer("Leave it as it is", Look.SOFT, close)
+	_sheet.say("You can still say yes later, from the log.", 15, Look.SOFT)
+	var asked: ConfigFile = ConfigFile.new()
+	asked.load(ASKED_FILE)
+	asked.set_value("life", str(_universe.seed), true)
+	asked.save(ASKED_FILE)
+
+
+func _can_let_life_in() -> bool:
+	return _universe != null and _universe.life_from < 0 and not _universe.clock.is_waiting()
+
+
+func _was_asked() -> bool:
+	var asked: ConfigFile = ConfigFile.new()
+	return asked.load(ASKED_FILE) == OK and asked.get_value("life", str(_universe.seed), false)
+
+
+func _let_life_in() -> void:
+	_universe.let_life_in()
+	if save_game:
+		save_game.save(_universe)
+	close()
 
 
 func _open_comet() -> void:
@@ -249,19 +300,25 @@ func _send(planet_id: int) -> void:
 	body_chosen.emit(planet_id)
 
 
-func _tell_story(body_id: int, whole: bool = false) -> void:
-	_open_id = body_id
-	var story: BodyStory = BodyStory.of(_teller, body_id)
+func _tell_story(key: String, whole: bool = false) -> void:
+	_open_key = key
+	var story: Story = Story.open(_teller, key)
 	_sheet.start(story.title, story.state, not _trail.is_empty())
 	_sheet.say(_linked(story.line), 21, Look.GOLD)
+	for note: String in story.notes:
+		_sheet.say(_linked(note), 16, Look.SOFT)
+	if not story.parts.is_empty() and not whole:
+		var row: BoxContainer = _sheet.group(true)
+		for part: String in story.parts:
+			_sheet.offer(story.parts[part], Look.GOLD, _follow.bind(part), row)
 	_write_moments(story.moments if whole else story.chosen)
 	for open: String in story.unsettled:
 		_sheet.say("Not settled yet: " + _linked(open), 16, TREMBLE)
 	var more: int = story.moments.size() - story.chosen.size()
 	if more > 0 and not whole:
-		_sheet.offer("The whole story, %d more moment%s" % [more, "" if more == 1 else "s"], Look.GOLD, _tell_story.bind(body_id, true))
-	if _universe.name_of(body_id) != "":
-		_sheet.offer("Rename", Look.SOFT, _ask_name.bind(body_id))
+		_sheet.offer("The whole story, %d more moment%s" % [more, "" if more == 1 else "s"], Look.GOLD, _tell_story.bind(key, true))
+	if not key.contains(":") and _universe.name_of(story.id) != "":
+		_sheet.offer("Rename", Look.SOFT, _ask_name.bind(story.id))
 	_fit()
 
 
@@ -308,25 +365,36 @@ func _write_entry(entry: LogEntry, box: BoxContainer, size: int) -> void:
 
 # --- Moving between stories -------------------------------------------------
 
-func _follow(body_id: int) -> void:
-	if body_id == _open_id:
+func _follow(key: String) -> void:
+	if key == _open_key:
 		return
-	if _open_id >= 0:
-		_trail.append(_open_id)
-	_tell_story(body_id)
-	body_chosen.emit(body_id)
+	if _open_key != "":
+		_trail.append(_open_key)
+	_tell_story(key)
+	_look_at(key)
 
 
 func _go_back() -> void:
 	if _trail.is_empty():
 		return
-	var body_id: int = _trail.pop_back()
-	_tell_story(body_id)
+	var key: String = _trail.pop_back()
+	_tell_story(key)
+	_look_at(key)
+
+
+## The camera can't find a creature, so it goes to the creature's world.
+func _look_at(key: String) -> void:
+	var body_id: int = Story.id_in(key)
+	if _universe.body(body_id) == null:
+		var world: int = SpeciesStory.world_of(_universe, body_id)
+		if world < 0 or _universe.body(world) == null:
+			return
+		body_id = world
 	body_chosen.emit(body_id)
 
 
 func _leave_story() -> void:
-	_open_id = -1
+	_open_key = ""
 	_trail.clear()
 
 
@@ -334,7 +402,7 @@ func _leave_story() -> void:
 
 func _ask_name(body_id: int) -> void:
 	_sheet.start("Rename %s" % _universe.name_of(body_id), "Leave it empty to bring back the name it was born with.", true)
-	_trail.append(body_id)
+	_trail.append(str(body_id))
 	var line: LineEdit = LineEdit.new()
 	line.max_length = 18
 	line.text = _universe.chosen_names.get(body_id, "")
@@ -347,7 +415,7 @@ func _ask_name(body_id: int) -> void:
 		if save_game:
 			save_game.save(_universe)
 		_trail.pop_back()
-		_tell_story(body_id)
+		_tell_story(str(body_id))
 		if _headline:
 			_news.text = _teller.plain(_headline)
 	line.text_submitted.connect(func(_text: String) -> void: keep.call())

@@ -5,12 +5,15 @@ extends RefCounted
 
 const KINDS: Array[String] = [
 	"life_begins", "air_clears", "life_moves_ashore", "animals_appear", "life_dies_back", "life_recovers", "life_ends",
-	"ice_advances", "ice_retreats", "lava_floods", "great_storm", "dust_storm", "shield_fails", "life_let_in",
+	"land_changes", "ice_advances", "ice_retreats", "lava_floods", "great_storm", "dust_storm", "shield_fails", "life_let_in",
 	"species_appears", "species_changes", "species_moves", "species_turns", "species_pairs", "species_endures",
 	"species_vanishes", "species_returns", "species_spreads", "species_dwindles", "species_ends",
 ]
 const PLACES: Dictionary[String, String] = {
 	"sea": "the open sea", "deep": "the deep water", "shore": "the shore", "land": "dry land", "ice": "the edge of the ice",
+}
+const AT: Dictionary[String, String] = {
+	"sea": "in the open sea", "deep": "in the deep water", "shore": "on the shore", "land": "on dry land", "ice": "at the edge of the ice",
 }
 ## Facts call plants by one word. This is how a sentence says them.
 const COVER: Dictionary[String, String] = {
@@ -74,7 +77,11 @@ static func _world_words(t: Teller, entry: LogEntry) -> String:
 				"forest": "between the trees", "grassland": "in the long grass", "moss": "in the moss", "reefs": "among the reefs", "mats": "between the mats",
 			}.get(facts["form"], "in the shallows")
 			if t.seen_before(entry, true):
-				return "there are animals on %s again, %s. None of them are the ones that were lost." % [who, among]
+				return t.vary(entry, [
+					"there are herds on %s again, %s. They look nothing like the last ones." % [who, among],
+					"it is loud again on %s, %s." % [who, among],
+					"%s has animals to spare once more. They live %s." % [who, among],
+				])
 			return t.vary(entry, [
 				"something moves %s on %s, and it is not the wind." % [among, who],
 				"%s has animals. They are small and soft, and they live %s." % [who, among],
@@ -94,6 +101,8 @@ static func _world_words(t: Teller, entry: LogEntry) -> String:
 				"poison_air": "the air of %s turns to poison, and nothing gets used to it in time.",
 			}.get(facts["by"], "nothing lives on %s any more.") % who
 			return end + _toll(t, entry)
+		"land_changes":
+			return _new_cover(t, entry, who)
 		"ice_advances":
 			return t.vary(entry, [
 				"the ice on %s starts to come down from the poles. It is in no hurry." % who,
@@ -127,10 +136,24 @@ static func _world_words(t: Teller, entry: LogEntry) -> String:
 				"a storm of red dust closes over %s from pole to pole." % who,
 			])
 		"shield_fails":
-			return "the iron heart of %s slows, and its shield goes down. From now on every flare reaches the ground." % who
+			return t.vary(entry, [
+				"the iron heart of %s slows, and its shield goes down. From now on every flare reaches the ground." % who,
+				"%s has lost its shield. The star will take its air a little at a time." % who,
+				"there are no more lights in the night sky of %s. Whatever held the star off has stopped." % who,
+			])
 		"life_let_in":
 			return "from here on, the worlds of %s may come alive, if they can manage it." % who
 	return ""
+
+
+static func _new_cover(t: Teller, entry: LogEntry, who: String) -> String:
+	if entry.facts["form"] == "forest":
+		if entry.facts["before"] == "moss":
+			return t.vary(entry, ["the moss on %s has been growing taller. Now there are trees." % who, "%s has forests. It is dark under them, for the first time." % who])
+		return t.vary(entry, ["trees close over the plains of %s." % who, "the grass of %s goes under the trees, a little further each year." % who])
+	if entry.facts["before"] == "moss":
+		return "grass comes up through the moss on %s, and runs to the horizon." % who
+	return t.vary(entry, ["the forests of %s break up, and there is grass between them, and then only grass." % who, "%s is losing its trees. The wind can cross it now." % who])
 
 
 static func _beginning(t: Teller, entry: LogEntry, who: String) -> String:
@@ -201,7 +224,7 @@ static func _dying(t: Teller, entry: LogEntry, who: String) -> String:
 		"thin_air":
 			said = "there is less to breathe on %s every year. %s of its life runs out of it." % [who, _share(lost).capitalize()]
 		"poison_air":
-			said = t.vary(entry, ["the new air of %s is poison to most of what made it. %s of it dies." % [who, _share(lost).capitalize()], "%s changes its own air, and kills %s of itself doing it." % [who, _share(lost)]])
+			said = t.vary(entry, ["the smoke of %s does not blow away. It settles in the low places, and %s of all life there goes quiet." % [who, _share(lost)], "the volcanoes have given %s new air, and it is poison. %s of what lived there is dead of it." % [who, _share(lost).capitalize()], "what comes out of the ground on %s is not fit to breathe. %s of everything there stops breathing." % [who, _share(lost).capitalize()]])
 		_:
 			said = "%s loses %s of everything alive." % [who, _share(lost)]
 	return said + _refuge(facts["left"], lost)
@@ -251,7 +274,12 @@ static func _recovery(t: Teller, entry: LogEntry, who: String) -> String:
 	var now: String = COVER[entry.facts["form"]]
 	var before: String = COVER[entry.facts["before"]]
 	if before == now or before == "nothing":
-		return "%s is coming back to life. There is %s again." % [who, now] if now not in ["mats", "reefs"] else "%s is coming back to life. There are %s in the shallows again." % [who, now]
+		var there: String = "There are %s in the shallows" % now if now in ["mats", "reefs"] else "There is %s" % now
+		return t.vary(entry, [
+			"%s is coming back to life. %s again." % [who, there],
+			"%s has a colour again, %s, as before." % [who, there],
+			"it takes a very long time, but %s fills up. %s once more." % [who, there],
+		])
 	return t.vary(entry, [
 		"%s fills up again, but not with what it had. Where there was %s, there is %s." % [who, before, now],
 		"the %s of %s never came back. %s got there first." % [before, who, now.capitalize()],
@@ -288,9 +316,7 @@ static func _world_reason(t: Teller, entry: LogEntry) -> String:
 				if strike.facts.get("sent", false):
 					return "It began with the comet you sent."
 				return "It began with %s." % ("a comet" if strike.kind == "comet_strikes" else "a rock from the sky")
-			if kinds.has("air_clears"):
-				return "Oxygen was the waste of one kind of life, and it burned the rest."
-			if kinds.has("lava_floods"):
+			if kinds.has("lava_floods") or kinds.has("volcanoes_wake"):
 				return "The lava let out more gas than the sky could carry."
 			if kinds.has("oceans_boil"):
 				return "The seas had gone, and there was nowhere left to be."
@@ -300,10 +326,22 @@ static func _world_reason(t: Teller, entry: LogEntry) -> String:
 				return "%s had grown too bright." % t.link(t.universe.star.id)
 			if kinds.has("shield_fails"):
 				return "With no shield, the star had been wearing the air away."
-			if kinds.has("volcanoes_wake"):
-				return "It started with the volcanoes."
 		"life_recovers":
-			return "So much had died that there was room for something else."
+			return {
+				"seas": "It had to start over from the sea.",
+				"deep": "What was left had been waiting in the deep, where nothing much ever changes.",
+				"shore": "It came back along the shore, where the last of it had been holding on.",
+				"land": "A few patches had come through on high ground, and it spread from those.",
+				"ice": "The last of it had been living at the edge of the ice, and followed the melting.",
+			}.get(entry.facts["left"], "So much had died that there was room for something else.")
+		"land_changes":
+			if kinds.has("ice_advances"):
+				return "The ice made the air dry, and trees need rain."
+			if kinds.has("ice_retreats"):
+				return "The ice had gone, and the rain had come back."
+			if kinds.has("star_brightens"):
+				return "It had grown warm enough for them."
+			return "Whatever grew tallest got the light."
 		"ice_advances":
 			if strike:
 				return "Dust from the last strike cooled it enough to start."
@@ -378,7 +416,6 @@ static func _creature_words(t: Teller, entry: LogEntry) -> String:
 static func _arrival(t: Teller, entry: LogEntry, who: String, world: String) -> String:
 	var facts: Dictionary = entry.facts
 	var parent: String = the(t, facts["from"]) if facts["from"] >= 0 else ""
-	var place: String = PLACES[facts["home"]]
 	match facts["how"]:
 		"first":
 			if t.seen_before(entry):
@@ -387,9 +424,9 @@ static func _arrival(t: Teller, entry: LogEntry, who: String, world: String) -> 
 		"heir":
 			var gone: String = the(t, entry.body_ids[-1])
 			return t.vary(entry, [
-				"nobody has lived in %s on %s since %s. Some of %s move in, and turn into something new: %s." % [place, world, gone, parent, who],
+				"nobody on %s has lived %s since %s. Some of %s move in, and turn into something new: %s." % [world, AT[facts["home"]], gone, parent, who],
 				"%s take the place that %s left. They are what became of %s that went looking." % [who, gone, parent],
-			]).replace("in the shore", "on the shore").replace("in dry land", "on dry land").replace("in the edge", "at the edge")
+			])
 		"hunter":
 			var prey: String = the(t, facts["prey"])
 			if facts["from"] == facts["prey"]:
@@ -486,6 +523,14 @@ static func _change(t: Teller, entry: LogEntry, who: String, world: String, othe
 			if gift == "small":
 				return t.vary(entry, ["%s are half the size they were. Small things need less." % who, "hunger has made %s little. It has also kept them alive." % who])
 			return t.vary(entry, ["%s no longer stay anywhere long. There is never enough in one place." % who, "%s have become travellers, because they had to." % who])
+		"chase":
+			if gift == "burrows":
+				return t.vary(entry, ["%s have learned to dig as well. %s are not safe down there any more." % [who, t.capital(other)], "%s went under the ground, and now %s have followed them." % [other, who]])
+			return t.vary(entry, ["%s have grown as big as what they hunt. %s are not too large for them now." % [who, t.capital(other)], "%s grew, so %s have grown too." % [other, who]])
+		"grass":
+			if gift == "huge":
+				return t.vary(entry, ["%s came out of the trees, and in the open they have grown huge." % who, "there is grass as far as %s can see. They eat it, and grow." % who])
+			return t.vary(entry, ["the forest is gone, so %s have learned to walk. They follow the rain." % who, "%s cross %s from one end to the other now, after the grass." % [who, world]])
 		"room":
 			var gone: String = the(t, t.causes_of(entry)[0].body_ids[0])
 			return t.vary(entry, [
@@ -504,6 +549,8 @@ static func _move(t: Teller, entry: LogEntry, who: String, world: String, other:
 	if facts["to"] == "shore" and facts["from"] == "land":
 		went = "come down to the shore"
 	match facts["why"]:
+		"thaw":
+			return "the ice that %s lived on has melted. They have taken to open water." % who
 		"ice":
 			return "the ice has come to %s, and %s have gone to meet it. They feed along its edge." % [world, who]
 		"empty":
@@ -525,6 +572,13 @@ static func _move(t: Teller, entry: LogEntry, who: String, world: String, other:
 
 static func _pairing(t: Teller, entry: LogEntry, who: String, world: String, other: String) -> String:
 	match entry.facts["how"]:
+		"shares":
+			return t.vary(entry, [
+				"%s and %s have stopped fighting over food. One kind eats by day now, and the other by night." % [who, other],
+				"%s take what grows high, and %s take what grows low. It has been quieter since." % [who, other],
+				"there turns out to be enough on %s for %s and %s, if neither of them is greedy." % [world, who, other],
+				"%s and %s eat side by side, and take no notice of each other." % [who, other],
+			])
 		"cleans":
 			return t.vary(entry, ["%s ride on the backs of %s, and pick them clean." % [who, other], "%s stand still for %s and nothing else. It is how they stay clean." % [other, who]])
 		"follows":
@@ -621,11 +675,17 @@ static func _creature_reason(t: Teller, entry: LogEntry) -> String:
 					return "No light reaches that far down."
 				"hunger":
 					return "There had been too little of everything, for too long."
+				"chase":
+					return "It was that or starve."
+				"grass":
+					return "The forest had opened, and there was nowhere left to hide and a long way to go."
 				"room":
 					return "They had the place to themselves."
 		"species_moves":
 			if facts["why"] == "empty":
 				return "Nobody had taken it."
+			if facts["why"] == "ice":
+				return "Everywhere else was colder, or already taken by the ice."
 		"species_spreads":
 			return "%s had been the only thing keeping their numbers down." % t.capital(the(t, facts["without"]))
 		"species_dwindles":

@@ -23,6 +23,14 @@ static func unsettled(universe: Universe, planet: Planet) -> Array[String]:
 		if planet.storm > 0.0:
 			found.append("The storm is still turning.")
 		return found
+	found.append_array(of_life(universe, planet))
+	found.append_array(of_heat(planet))
+	return found
+
+
+## How close its water is to changing state.
+static func of_heat(planet: Planet) -> Array[String]:
+	var found: Array[String] = []
 	var heat: float = planet.heat
 	match planet.surface:
 		Planet.Surface.MOLTEN:
@@ -47,6 +55,25 @@ static func unsettled(universe: Universe, planet: Planet) -> Array[String]:
 	return found
 
 
+## What its life has yet to get through. Never says how far it could come, because nobody can know that.
+static func of_life(universe: Universe, planet: Planet) -> Array[String]:
+	var found: Array[String] = []
+	var life: Biosphere = planet.biosphere
+	if not life.is_alive():
+		return found
+	if life.refuge != "":
+		found.append("Most of it is dead. What is left is holding on %s." % {
+			"seas": "in the open sea", "deep": "in the deep", "shore": "along the shore", "land": "on a few patches of land", "ice": "at the edge of the ice",
+		}[life.refuge])
+	elif planet.surface == Planet.Surface.OCEAN and planet.heat > LifeRule.TOO_HOT - 15.0:
+		found.append("It is %s from being too hot for most of what lives there." % _degrees(LifeRule.TOO_HOT - planet.heat))
+	elif life.stage == Biosphere.Stage.MICROBES and planet.surface == Planet.Surface.OCEAN:
+		found.append("The air is still brown. That could change, or not.")
+	elif universe.clock.step - life.last_dieback < LifeRule.HARDY_STEPS / 2.0 and life.extinctions > 0:
+		found.append("What lives there now is descended from survivors. It would take a lot to shake it.")
+	return found
+
+
 ## What today's comet would do here, honestly.
 static func of_comet(planet: Planet) -> String:
 	if not planet.is_rock():
@@ -57,10 +84,19 @@ static func of_comet(planet: Planet) -> String:
 		Planet.Surface.MOLTEN:
 			return "Still molten. The water would wait as steam until the ground hardens."
 		Planet.Surface.OCEAN:
+			if planet.biosphere.is_alive():
+				var words: String = "Something lives there. The dust would hide the star, and much of it could die."
+				if planet.biosphere.refuge != "":
+					words = "Life is only just holding on there. It would have to hold on longer."
+				elif heat - COMET_CHILL < WorldRule.FREEZES:
+					words = "Something lives there. The dust could kill much of it, and freeze the seas over the rest."
+				return words
 			if heat - COMET_CHILL < WorldRule.FREEZES:
 				return "It has seas, but only just. The dust could freeze them."
 			return "It has seas already. This would deepen them, and darken the sky for a while."
 		Planet.Surface.FROZEN:
+			if planet.biosphere.is_alive():
+				return "Whatever lives there is under the ice, and would hardly notice."
 			return "It would add ice to ice. Water is not what this world is short of."
 		Planet.Surface.STEAM:
 			return "Too hot. It would only feed the steam."

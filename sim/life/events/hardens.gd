@@ -28,12 +28,15 @@ func _choices(wilds: Wilds) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for one: Species in wilds.living:
 		var hunter: Species = wilds.hunter_of(one)
-		if hunter and one.can_be_caught():
-			_offer(wilds, found, one, "hunted", Species.DEFENCES, hunter.marks["prey"])
+		if hunter and one.can_be_caught(hunter):
+			_offer(wilds, found, one, "hunted", Species.DEFENCES.filter(func(gift: Species.Gift) -> bool: return gift == Species.Gift.ARMOUR or not hunter.has(gift)), hunter.marks["prey"])
 		if wilds.is_cold() and not one.has(Species.Gift.WARM) and not one.has(Species.Gift.SLEEPS):
-			_offer(wilds, found, one, "cold", [Species.Gift.WARM, Species.Gift.SLEEPS], wilds.planet.marks.get("freeze", -1))
+			_offer(wilds, found, one, "cold", [Species.Gift.WARM, Species.Gift.SLEEPS], wilds.cold_since())
 		if one.home == Species.Home.DEEP and not one.has(Species.Gift.GLOWS):
 			_offer(wilds, found, one, "dark", [Species.Gift.GLOWS], one.marks["home"])
+		var opened: int = wilds.latest("land_changes", {"form": "grassland"})
+		if one.home == Species.Home.LAND and opened >= 0:
+			_offer(wilds, found, one, "grass", [Species.Gift.WANDERS, Species.Gift.HUGE], opened)
 		if one.numbers < 0.3 and one.marks.has("low"):
 			_offer(wilds, found, one, "hunger", [Species.Gift.SMALL, Species.Gift.WANDERS], one.marks["low"])
 		var gone: int = _giant_gone(wilds, one)

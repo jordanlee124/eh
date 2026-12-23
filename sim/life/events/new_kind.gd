@@ -16,7 +16,7 @@ func fit(wilds: Wilds) -> float:
 	for parent: Species in _parents(wilds):
 		if not _open_ways(wilds, parent).is_empty():
 			return wanted
-	return wanted * 0.4
+	return wanted * 0.15
 
 
 func happen(wilds: Wilds) -> void:
@@ -50,7 +50,7 @@ func happen(wilds: Wilds) -> void:
 func _first(wilds: Wilds) -> void:
 	var one: Species = Species.new()
 	one.home = Species.Home.SHORE if wilds.dice.chance(0.4) else Species.Home.SEA
-	if wilds.planet.surface == Planet.Surface.FROZEN:
+	if wilds.is_frozen():
 		one.home = Species.Home.DEEP
 	one.shape = wilds.dice.whole(0, Species.Shape.size() - 1) as Species.Shape
 	one.gain(wilds.new_gift(one) as Species.Gift)

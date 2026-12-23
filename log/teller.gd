@@ -104,8 +104,16 @@ func reason(entry: LogEntry) -> String:
 			if bringer:
 				var sent: bool = bringer.facts["sent"]
 				return "%s brought the last of the water it needed." % ("The comet you sent" if sent else "A comet")
+			if kinds.has("star_brightens"):
+				return "%s had grown bright enough to melt what had been frozen there from the start." % link(universe.star.id)
+			if kinds.has("volcanoes_wake") or kinds.has("lava_floods"):
+				return "Volcanoes had thickened its air until the ice could not last."
 			return "The water had been in its rock from the start, and only had to cool."
 		"world_freezes":
+			if kinds.has("air_clears"):
+				return "The brown haze had been its blanket, and the first life there had just cleared it away."
+			if kinds.has("ice_advances"):
+				return "The ice had been coming for a long time. White ground throws the warmth back, so in the end it won."
 			var blow: LogEntry = first_of(causes, ["comet_strikes", "rock_strikes"])
 			if blow and entry.step - blow.step < 400:
 				if blow.kind == "comet_strikes" and blow.facts["sent"]:
@@ -117,6 +125,9 @@ func reason(entry: LogEntry) -> String:
 				return "Volcanoes had thickened the air until it could hold some warmth."
 			if kinds.has("star_brightens"):
 				return "%s burns brighter than it did when the ice closed." % link(universe.star.id)
+			var cold: LogEntry = first_of(causes, ["world_freezes"])
+			if cold and first_of(causes_of(cold), ["air_clears", "ice_advances"]):
+				return "The cold had run its course, and the light had been wearing at the ice all along."
 			return "The dust settled, and the light came back."
 		"oceans_boil":
 			if kinds.has("volcanoes_wake"):
@@ -275,6 +286,10 @@ static func span(steps: int) -> String:
 	return "%d days" % int(hours / 24.0)
 
 
+static func times(n: int) -> String:
+	return "once" if n == 1 else ("twice" if n == 2 else "%s times" % number(n))
+
+
 static func number(n: int) -> String:
 	const WORDS: Array[String] = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 	return WORDS[n] if n >= 0 and n < WORDS.size() else str(n)
@@ -348,12 +363,14 @@ func _words(entry: LogEntry) -> String:
 		"oceans_begin":
 			if seen_before(entry, true):
 				return "it rains on %s again, and the seas fill a second time." % who if count_before(entry, true) == 1 else "the seas of %s come back once more." % who
+			if _was_ice(entry):
+				return "the ice on %s melts for the first time since there was a %s. Under it there was a sea, all along." % [who, who]
 			if seen_before(entry):
 				return "%s has seas as well. That makes %s worlds here that have known rain." % [who, number(bodies_before(entry) + 1)]
 			return "it rains on %s, and does not stop for a thousand years. When the sky clears there is a sea." % who
 		"world_freezes":
 			if seen_before(entry, true):
-				return "the ice closes over %s again. That is %s times now." % [who, number(count_before(entry, true) + 1)]
+				return "the ice closes over %s again. That is %s now." % [who, times(count_before(entry, true) + 1)]
 			return "the ice comes down from the poles of %s and meets in the middle. The seas are still there, underneath." % who
 		"world_thaws":
 			if seen_before(entry, true):
@@ -490,6 +507,11 @@ func bodies_before(entry: LogEntry) -> int:
 		if one.id < entry.id and one.kind == entry.kind:
 			bodies[one.body_ids[0]] = true
 	return bodies.size()
+
+
+## True when the sea came out of ice, and not out of the sky.
+func _was_ice(entry: LogEntry) -> bool:
+	return first_of(causes_of(entry), ["star_brightens", "volcanoes_wake", "lava_floods"]) != null
 
 
 func _was_hit(entry: LogEntry) -> bool:
