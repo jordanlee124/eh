@@ -8,6 +8,7 @@ var _failures: int = 0
 var _panel: LogPanel
 var _universe: Universe
 var _chosen: Array[int] = []
+var _covered: Vector2 = Vector2.ZERO
 var _pictures: String = ""
 
 
@@ -32,12 +33,14 @@ func _pages(shape: String) -> void:
 	_panel = load("res://ui/log_panel.tscn").instantiate()
 	_panel.save_game = SaveGame.new(FOLDER)
 	_panel.body_chosen.connect(func(id: int) -> void: _chosen.append(id))
+	_panel.covered.connect(func(right: float, bottom: float) -> void: _covered = Vector2(right, bottom))
 	root.add_child(_panel)
 	_panel.show_universe(_universe)
 	await _picture(shape + "-1-resting")
 
 	await _press("Comet")
 	await _picture(shape + "-2-comet")
+	_expect((_covered.x > 0.2 and _covered.y == 0.0) if shape == "wide" else (_covered.x == 0.0 and _covered.y > 0.4), "the picture was not told what the sheet covers")
 	await _press("Send it here")
 	_expect(_universe.nudges.size() == 1, "no comet was sent")
 	_expect(_chosen.size() == 1, "the camera was not told")
@@ -77,6 +80,7 @@ func _pages(shape: String) -> void:
 	_expect(_chosen[-1] == world, "Back went somewhere else")
 	await _press("Close")
 	_expect(not _panel._sheet.visible, "Close did not close")
+	_expect(_covered == Vector2.ZERO, "the picture still thinks it is covered")
 	_expect(_panel.save_game.load_universe().name_of(world) == "Marrow", "the name was not saved")
 	_panel.queue_free()
 	await process_frame
@@ -111,6 +115,7 @@ func _press(words: String) -> void:
 func _picture(name: String) -> void:
 	for i: int in 4:
 		await process_frame
+	_expect(not _panel._sheet.visible or _panel._sheet.get_global_rect().end.y <= root.get_visible_rect().size.y + 1.0, name + ": the sheet runs off the screen")
 	if _pictures != "":
 		root.get_texture().get_image().save_png(_pictures.path_join(name + ".png"))
 
