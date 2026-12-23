@@ -8,6 +8,8 @@ extends Control
 signal body_chosen(body_id: int)
 ## A copy was opened. Show this universe instead.
 signal universe_opened(universe: Universe)
+## The share of the screen a sheet hides, from its right edge or its bottom, 0 to 1.
+signal covered(right: float, bottom: float)
 
 const NEWS_SECONDS: float = 12.0
 const IDLE_SECONDS: float = 20.0
@@ -29,6 +31,7 @@ var _headline: LogEntry
 var _queue: Array[LogEntry] = []
 var _news_age: float = 0.0
 var _idle: float = 0.0
+var _covering: Vector2 = Vector2(-1.0, -1.0)
 ## The body whose story is open, or -1.
 var _open_id: int = -1
 ## Stories to go back through.
@@ -184,6 +187,10 @@ func _open_news() -> void:
 func _open_log(count: int, since: int = -1) -> void:
 	_leave_story()
 	_sheet.start("The log", "Newest first. Tap any name for its story.")
+	if save_game:
+		var row: BoxContainer = _sheet.group(true)
+		_sheet.offer("Keep a copy", Look.SOFT, _keep_copy, row)
+		_sheet.offer("Open a copy", Look.SOFT, _open_copy, row)
 	var shown: int = 0
 	var entries: Array[LogEntry] = _teller.latest(count + 1)
 	for entry: LogEntry in entries:
@@ -193,10 +200,6 @@ func _open_log(count: int, since: int = -1) -> void:
 		shown += 1
 	if entries.size() > count or since >= 0:
 		_sheet.offer("Earlier", Look.GOLD, func() -> void: _open_log(count + LOG_PAGE))
-	if save_game:
-		var row: BoxContainer = _sheet.group(true)
-		_sheet.offer("Keep a copy", Look.SOFT, _keep_copy, row)
-		_sheet.offer("Open a copy", Look.SOFT, _open_copy, row)
 	_fit()
 
 
@@ -366,13 +369,14 @@ func _keep_copy() -> void:
 
 
 func _open_copy() -> void:
-	CopyFile.ask(self, func(text: String) -> void:
+	CopyFile.ask(self, func(text: String) -> bool:
 		var opened: Universe = save_game.from_text(text)
 		if opened == null:
 			_sheet.start("Open a copy", "")
-			_sheet.say("That file isn't a whole universe. Nothing has changed.", 18, TREMBLE)
-			return
-		universe_opened.emit(opened))
+			_sheet.say("That isn't a whole universe. Nothing has changed.", 18, TREMBLE)
+			return false
+		universe_opened.emit(opened)
+		return true)
 
 
 # --- Small things -----------------------------------------------------------
@@ -435,7 +439,7 @@ func _lay_out() -> void:
 	_comet_button.position = Vector2(room.x - 84 - _comet_button.size.x, 14)
 	_waiting.position = Vector2(0, room.y * 0.42)
 	_waiting.size = Vector2(room.x, 80)
-	_news.visible = alive and _news.text != "" and (wide or not _sheet.visible)
+	_news.visible = alive and _news.text != "" and (room.x >= column * 2.0 or not _sheet.visible)
 	_news.size = Vector2(column - 24, 0)
 	_news.size = Vector2(column - 24, _news.get_combined_minimum_size().y)
 	_news.position = Vector2(12, room.y - _news.size.y - 14)
@@ -445,3 +449,9 @@ func _lay_out() -> void:
 	else:
 		_sheet.position = Vector2(0, room.y * 0.42)
 		_sheet.size = Vector2(room.x, room.y * 0.58)
+	var covering: Vector2 = Vector2.ZERO
+	if _sheet.visible:
+		covering = Vector2((column + 12.0) / room.x, 0.0) if wide else Vector2(0.0, 0.58)
+	if covering != _covering:
+		_covering = covering
+		covered.emit(covering.x, covering.y)
