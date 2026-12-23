@@ -124,6 +124,8 @@ void fragment() {
 	vec3 color = mix(ground, deep, sea);
 
 	vec3 snow = vec3(0.74, 0.82, 0.90) * (1.0 + fine * 0.18) - vec3(0.30, 0.18, 0.08) * smoothstep(0.10, 0.0, r.a) * ice;
+	// Life that waits under the ice shows only where the ice has cracked.
+	snow = mix(snow, slime_color, smoothstep(0.16, 0.03, r.a) * smoothstep(-0.25, 0.15, patchy) * smoothstep(0.0, 0.3, microbes) * smoothstep(0.7, 1.0, ice) * 0.75);
 	color = mix(color, snow, frost);
 
 	// --- fire ---

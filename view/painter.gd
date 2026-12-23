@@ -36,8 +36,11 @@ static func cloud() -> ImageTexture:
 	return _cloud
 
 
+static var light_load: bool = OS.has_feature("web")
+
+
 static func wide() -> int:
-	return 1024 if OS.has_feature("web") else 2048
+	return 1024 if light_load else 2048
 
 
 ## For the one living world that is being looked at closely.

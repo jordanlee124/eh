@@ -12,10 +12,9 @@ func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() > 1:
 		get_window().size = Vector2i(390, 844)
-	var universe: Universe = Universe.begin(1, true)
-	universe.jump(5000)
+	var universe: Universe = Universe.begin(3, true)
+	universe.jump(16500)
 	var world: Planet = universe.body(universe.plan.cradle_id) as Planet
-	_dress(world)
 	var view: SystemView = (load("res://view/system_view.tscn") as PackedScene).instantiate()
 	add_child(view)
 	view.light_load = true
@@ -73,10 +72,3 @@ func _snap(view: SystemView, path: String) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(path + ".jpg", 0.92)
-
-
-## The first world with seas, brought to life at once.
-func _dress(planet: Planet) -> void:
-	var model: Planet = StageMaker.make("plants", planet.look_seed)
-	for part: String in ["molten", "air", "water", "ice_cover", "surface", "oxygen", "clouds", "weather", "magnetism", "biosphere"]:
-		planet.set(part, model.get(part))

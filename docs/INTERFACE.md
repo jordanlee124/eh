@@ -144,6 +144,16 @@ A save made by the first rules has `life_from == -1` and plays on exactly as it 
 life in, and only the player's yes calls `let_life_in()`. The past stays as recorded; `life_let_in` marks the moment.
 `has_life()` says which rules are running. `tests/old_saves_test.gd` holds this to be true.
 
+## How a living planet is drawn
+
+`WorldLook.of_planet` is the only place that turns a planet's numbers into colours and amounts, and `LivingGlobe` draws them.
+The coasts, rivers and deserts come from `look_seed`; `Weather` places storms and lightning. None of it reaches the rules.
+A universe where `has_life()` is false keeps clouds and blue air as they were before.
+Tapping a world goes to it, and tapping it again goes round to its night side. `SystemView.NEWS` lists the entries the camera turns to look at.
+
+Pictures to judge by, all needing a screen: `view/tests/stages.tscn` (made-up worlds at each stage, and how well their
+colours alone tell them apart), `life_stills.tscn` (universe 3 at telling moments) and `planet_visit.tscn` (taps and zooms).
+
 ## Room for peoples
 
 A civilisation will hang from a planet as `biosphere` does, begin only at `Stage.ANIMALS`, and add its own kinds, rule
