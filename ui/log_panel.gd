@@ -55,6 +55,7 @@ func _ready() -> void:
 	_log_button.pressed.connect(func() -> void: _open_log(LOG_PAGE))
 	_comet_button.pressed.connect(_open_comet)
 	_sheet.closed.connect(close)
+	_sheet.minimum_size_changed.connect(_lay_out, CONNECT_DEFERRED)
 	_sheet.followed.connect(func(key: String) -> void: _follow(int(key)))
 	_sheet.went_back.connect(_go_back)
 	get_window().size_changed.connect(_fit)

@@ -115,6 +115,7 @@ func _press(words: String) -> void:
 func _picture(name: String) -> void:
 	for i: int in 4:
 		await process_frame
+	_expect(not _panel._sheet.visible or _panel._sheet.get_global_rect().end.y <= root.get_visible_rect().size.y + 1.0, name + ": the sheet runs off the screen")
 	if _pictures != "":
 		root.get_texture().get_image().save_png(_pictures.path_join(name + ".png"))
 
