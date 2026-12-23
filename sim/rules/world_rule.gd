@@ -70,7 +70,9 @@ func _breath(universe: Universe, planet: Planet, sunlit: float) -> float:
 
 func _settle_water(universe: Universe, planet: Planet) -> void:
 	var brighter: int = universe.milestones.get("brighter", -1)
-	var air: int = planet.marks.get("air", -1)
+	# A cause counts only while its effect is still there.
+	var air: int = planet.marks.get("air", -1) if planet.air > planet.usual_air + 0.1 or planet.usual_air == 0.0 else -1
+	var dust: int = planet.marks.get("dust", -1) if planet.dust > 0.05 else -1
 	var heat: float = planet.heat
 	match planet.surface:
 		Planet.Surface.DRY:
@@ -91,7 +93,7 @@ func _settle_water(universe: Universe, planet: Planet) -> void:
 		Planet.Surface.OCEAN:
 			if heat < FREEZES:
 				planet.surface = Planet.Surface.FROZEN
-				planet.marks["freeze"] = universe.record("world_freezes", 3, [planet.id], [planet.marks.get("dust", -1), air, planet.marks.get("oceans", -1)])
+				planet.marks["freeze"] = universe.record("world_freezes", 3, [planet.id], [dust, air, planet.marks.get("oceans", -1)])
 			elif heat > BOILS:
 				planet.surface = Planet.Surface.STEAM
 				# Steam traps heat, so there is no way back.
