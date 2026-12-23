@@ -19,7 +19,7 @@ var save_game: SaveGame
 
 var _universe: Universe
 var _teller: Teller
-var _date: Label = Look.over_sky(20, Look.INK)
+var _date: Label = Look.over_sky(18, Look.INK)
 var _news: Button = Look.button("", Look.INK)
 var _log_button: Button = Look.button("Log", Look.INK)
 var _comet_button: Button = Look.button("Comet", Look.GOLD)
@@ -148,7 +148,7 @@ func _show_news(entry: LogEntry) -> void:
 func _refresh() -> void:
 	_date.text = Teller.age(_universe.clock.year())
 	var ready_in: int = _universe.steps_until_nudge()
-	_comet_button.text = "Comet" if ready_in == 0 else "Comet in %s" % Teller.span(ready_in).replace("less than a minute", "a moment")
+	_comet_button.text = "Comet" if ready_in == 0 else "Comet %s" % _short(ready_in)
 	_fit()
 
 
@@ -245,25 +245,23 @@ func _send(planet_id: int) -> void:
 	body_chosen.emit(planet_id)
 
 
-func _tell_story(body_id: int) -> void:
+func _tell_story(body_id: int, whole: bool = false) -> void:
 	_open_id = body_id
 	var story: BodyStory = BodyStory.of(_teller, body_id)
 	_sheet.start(story.title, story.state, not _trail.is_empty())
 	_sheet.say(_linked(story.line), 21, Look.GOLD)
-	_write_moments(story, story.chosen)
+	_write_moments(story.moments if whole else story.chosen)
 	for open: String in story.unsettled:
 		_sheet.say("Not settled yet: " + _linked(open), 16, TREMBLE)
 	var more: int = story.moments.size() - story.chosen.size()
-	if more > 0:
-		_sheet.offer("The whole story, %d more moment%s" % [more, "" if more == 1 else "s"], Look.GOLD, func() -> void:
-			_sheet.clear_rows(1)
-			_write_moments(story, story.moments))
+	if more > 0 and not whole:
+		_sheet.offer("The whole story, %d more moment%s" % [more, "" if more == 1 else "s"], Look.GOLD, _tell_story.bind(body_id, true))
 	if _universe.name_of(body_id) != "":
 		_sheet.offer("Rename", Look.SOFT, _ask_name.bind(body_id))
 	_fit()
 
 
-func _write_moments(story: BodyStory, list: Array[LogEntry]) -> void:
+func _write_moments(list: Array[LogEntry]) -> void:
 	for entry: LogEntry in list:
 		_moment(entry, false, list)
 
@@ -292,9 +290,7 @@ func _write_entry(entry: LogEntry, box: BoxContainer, size: int) -> void:
 	_sheet.say(_linked(_teller.tell(entry)), size, Look.INK, box)
 	if reason == "" and causes.is_empty():
 		return
-	var why: Button
-	why = _sheet.offer("Why?", Look.SOFT, func() -> void:
-		why.queue_free()
+	_sheet.offer("Why?", Look.SOFT, func() -> void:
 		if reason != "":
 			_sheet.say(_linked(reason), 17, Look.GOLD, box)
 		for cause: LogEntry in causes.slice(0, 2):
@@ -303,7 +299,7 @@ func _write_entry(entry: LogEntry, box: BoxContainer, size: int) -> void:
 			var inner: VBoxContainer = VBoxContainer.new()
 			indent.add_child(inner)
 			box.add_child(indent)
-			_write_entry(cause, inner, 16), top)
+			_write_entry(cause, inner, 16), top, true)
 
 
 # --- Moving between stories -------------------------------------------------
@@ -394,6 +390,12 @@ static func _linked(words: String) -> String:
 	return words.replace("[url", "[color=#%s][url" % Look.LINK).replace("[/url]", "[/url][/color]")
 
 
+## Has to fit beside the date on a phone.
+static func _short(steps: int) -> String:
+	var minutes: int = ceili(steps * Clock.STEP_SECONDS / 60.0)
+	return "%dm" % minutes if minutes < 60 else "%dh" % roundi(minutes / 60.0)
+
+
 static func _years(years: float) -> String:
 	if years >= 1.0e9:
 		return "%.1f billion years" % (years / 1.0e9)
@@ -404,6 +406,12 @@ static func _years(years: float) -> String:
 
 ## Text keeps the size it would have on a web page, and grows on a large screen seen from across a room.
 func _fit() -> void:
+	_lay_out()
+	# Wrapped text only knows its height once it has been given a width.
+	_lay_out.call_deferred()
+
+
+func _lay_out() -> void:
 	var window: Window = get_window()
 	var density: float = DisplayServer.screen_get_scale()
 	if OS.has_feature("web"):
@@ -418,7 +426,7 @@ func _fit() -> void:
 	var column: float = minf(room.x, 440.0)
 	var alive: bool = _universe != null and not _waiting.visible
 	_date.visible = alive
-	_date.position = Vector2(18, 20)
+	_date.position = Vector2(16, 22)
 	_log_button.visible = alive
 	_log_button.size = Vector2(64, 44)
 	_log_button.position = Vector2(room.x - 76, 14)

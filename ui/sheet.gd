@@ -84,11 +84,13 @@ func say(words: String, size: int = 17, c: Color = Look.INK, into: Container = _
 	into.add_child(t)
 
 
-## A button that ignores the end of a scroll.
-func offer(words: String, c: Color, then: Callable, into: Container = _rows) -> Button:
+## A button that ignores the end of a scroll. With once, it goes when pressed.
+func offer(words: String, c: Color, then: Callable, into: Container = _rows, once: bool = false) -> Button:
 	var b: Button = Look.button(words, c)
 	b.pressed.connect(func() -> void:
-		if not _dragged: then.call())
+		if not _dragged:
+			then.call()
+			if once: b.queue_free())
 	into.add_child(b)
 	return b
 
