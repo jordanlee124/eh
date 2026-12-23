@@ -77,7 +77,7 @@ func ease_on(share: float, seconds: float) -> void:
 
 
 func as_blocker() -> Vector4:
-	return Vector4(position.x, position.y, position.z, globe.look.radius)
+	return Vector4(position.x, position.y, position.z, globe.size())
 
 
 func draw_trail(universe: Universe, seconds: float, strength: float) -> void:

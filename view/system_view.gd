@@ -238,7 +238,7 @@ func _look_ahead() -> void:
 			continue
 		_watched = body.id
 		_last_watch = seconds + left
-		rig.watch(subject, left)
+		rig.watch(subject, left, _place(body))
 		return
 
 
@@ -259,6 +259,8 @@ func _draw(delta: float) -> void:
 	var clock: float = fmod(seconds, 7200.0)
 	var lamp: float = _lamp()
 	var color: Color = star.light_color()
+	for drawn: DrawnBody in _drawn.values():
+		drawn.globe.grow_for(rig.position)
 	star.animate(pingpong(seconds, 3600.0))
 	for drawn: DrawnBody in _drawn.values():
 		# While catching up, a world can be gone before the picture is rebuilt. It waits where it was.
@@ -304,7 +306,7 @@ func _place_moon(drawn: DrawnBody) -> void:
 		return
 	var at: Vector3 = drawn.body.orbit.position_at(seconds)
 	var tilted: Basis = Basis(Vector3.BACK, home.globe.tilt)
-	drawn.position = home.position + tilted * at.normalized() * Scale.moon(at.length()) * home.globe.look.radius
+	drawn.position = home.position + tilted * at.normalized() * Scale.moon(at.length()) * home.globe.size()
 
 
 ## Moons shade their planet, and a planet its moons.

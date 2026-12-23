@@ -15,6 +15,7 @@ static var _ball: SphereMesh
 var body_id: int = -1
 var look: WorldLook
 var tilt: float = 0.0
+var grow: float = 1.0
 var spin_seconds: float = 60.0
 var painted: bool = false
 
@@ -113,15 +114,27 @@ func _refresh_ring() -> void:
 	_ring_paint.set_shader_parameter("inner", span.x)
 	_ring_paint.set_shader_parameter("outer", span.y)
 	_ring_paint.set_shader_parameter("amount", look.ring_amount)
-	_skin.set_shader_parameter("ring", Vector4(span.x * look.radius, span.y * look.radius, ring_seed, look.ring_amount))
+	_skin.set_shader_parameter("ring", Vector4(span.x * size(), span.y * size(), ring_seed, look.ring_amount))
+
+
+## How large it is drawn just now.
+func size() -> float:
+	return look.radius * grow
+
+
+## Seen from across the system, worlds are drawn larger, or they would be specks. The extra
+## melts away as the camera comes near. Small worlds need more of it than giants.
+func grow_for(eye: Vector3) -> void:
+	var extra: float = lerpf(1.5, 0.55, smoothstep(0.1, 0.6, look.radius))
+	grow = 1.0 + extra * smoothstep(5.0, 22.0, eye.distance_to(global_position))
 
 
 ## Moves with the clock on the wall: spin, clouds, light and shadows.
 func animate(seconds: float, star_color: Color, star_light: float, blockers: Array[Vector4]) -> void:
 	_axis.rotation = Vector3(0.0, 0.0, tilt)
-	_axis.scale = Vector3.ONE * look.radius
+	_axis.scale = Vector3.ONE * size()
 	_globe.rotation.y = fmod(seconds / spin_seconds, 1.0) * TAU
-	_shell.scale = Vector3.ONE * look.radius * SHELL
+	_shell.scale = Vector3.ONE * size() * SHELL
 	var up: Vector3 = _axis.global_basis.y.normalized()
 	for paint: ShaderMaterial in [_skin, _ring_paint, _air_paint]:
 		if paint.shader == null:
@@ -132,8 +145,8 @@ func animate(seconds: float, star_color: Color, star_light: float, blockers: Arr
 	for paint: ShaderMaterial in [_skin, _ring_paint]:
 		paint.set_shader_parameter("blockers", blockers)
 	_skin.set_shader_parameter("ring_up", up)
-	_ring_paint.set_shader_parameter("planet_radius", look.radius)
-	_air_paint.set_shader_parameter("radius", look.radius)
+	_ring_paint.set_shader_parameter("planet_radius", size())
+	_air_paint.set_shader_parameter("radius", size())
 	if look.gas:
 		_skin.set_shader_parameter("flow", fmod(seconds / 90.0, 1.0))
 	else:
@@ -143,14 +156,14 @@ func animate(seconds: float, star_color: Color, star_light: float, blockers: Arr
 ## From far off a world is too small to see, so it gets a soft point of light instead.
 func set_speck(eye: Vector3, pixel_angle: float, star_light: float) -> void:
 	var far: float = eye.distance_to(global_position)
-	var pixels: float = look.radius / maxf(far * pixel_angle, 1e-6)
+	var pixels: float = size() / maxf(far * pixel_angle, 1e-6)
 	var need: float = 1.0 - smoothstep(4.0, 22.0, pixels)
 	_speck.visible = need > 0.01
 	if not _speck.visible:
 		return
-	var size: float = maxf(look.radius * 2.6, far * pixel_angle * 13.0)
-	_speck.scale = Vector3.ONE * size * 2.0
-	_speck_paint.set_shader_parameter("core", look.radius / size * 0.5)
+	var wide: float = maxf(size() * 2.6, far * pixel_angle * 13.0)
+	_speck.scale = Vector3.ONE * wide * 2.0
+	_speck_paint.set_shader_parameter("core", size() / wide * 0.5)
 	_speck_paint.set_shader_parameter("color", tint())
 	_speck_paint.set_shader_parameter("power", need * (0.55 * star_light + look.heat * 0.6))
 

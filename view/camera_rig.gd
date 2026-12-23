@@ -197,7 +197,7 @@ func _swing(from: Vector3, to: Vector3, t: float) -> Vector3:
 func _keep_clear(eye: Vector3) -> Vector3:
 	eye = _push_from(eye, Vector3.ZERO, system.star.radius * 2.4)
 	for globe: GlobeView in system.globes():
-		eye = _push_from(eye, globe.global_position, globe.look.radius * 1.35)
+		eye = _push_from(eye, globe.global_position, globe.size() * 1.35)
 	return eye
 
 
@@ -219,7 +219,7 @@ func _choose() -> Shot:
 	for globe: GlobeView in system.worlds():
 		if not globe.body_id in _recent:
 			worlds.append(globe)
-	if worlds.is_empty() or (shot.kind != Shot.Kind.WIDE and luck.randf() < 0.28):
+	if worlds.is_empty() or (shot.kind != Shot.Kind.WIDE and luck.randf() < 0.18):
 		return _wide() if luck.randf() < 0.8 else _star()
 	# Bigger and livelier worlds are visited more often.
 	var total: float = 0.0
@@ -247,7 +247,7 @@ func _visit(globe: GlobeView) -> Shot:
 		return _ring(globe)
 	if not moons.is_empty() and roll < 0.3:
 		return _from_moon(globe, moons[luck.randi_range(0, moons.size() - 1)])
-	if roll > 0.72 and (globe.look.air > 0.3 or globe.look.gas):
+	if roll > 0.82 and (globe.look.air > 0.3 or globe.look.gas):
 		return _sunrise(globe)
 	return _portrait(globe)
 
@@ -270,7 +270,7 @@ func _wide() -> Shot:
 	next.distance = system.reach() * luck.randf_range(0.95, 1.3) + 3.0
 	next.turn = _side() * luck.randf_range(0.006, 0.011)
 	next.push = luck.randf_range(-0.22, 0.05)
-	next.seconds = luck.randf_range(50.0, 75.0)
+	next.seconds = luck.randf_range(40.0, 60.0)
 	next.aside = Vector2(luck.randf_range(-0.2, 0.2), luck.randf_range(-0.12, 0.12))
 	return next
 
@@ -323,7 +323,7 @@ func _sunrise(globe: GlobeView) -> Shot:
 	next.pitch = luck.randf_range(0.02, 0.10)
 	next.distance = globe.look.radius * luck.randf_range(4.2, 5.4)
 	next.aside = Vector2(side * 0.18, -0.10)
-	next.seconds = 60.0
+	next.seconds = 45.0
 	next.fov = 40.0
 	return next
 
@@ -357,14 +357,22 @@ func _from_moon(globe: GlobeView, moon: GlobeView) -> Shot:
 
 
 ## Goes to watch something that is about to happen.
-func watch(subject: GlobeView, seconds_until: float) -> void:
+## from is where it is coming from, so it can be seen falling in behind the world it will hit.
+func watch(subject: GlobeView, seconds_until: float, from: Vector3) -> void:
 	if hands_on() and _idle < HANDS_OFF_SECONDS:
 		return
 	var next: Shot = _make(Shot.Kind.WATCH, subject)
 	var side: float = _side()
-	next.yaw = side * luck.randf_range(0.7, 1.4)
-	next.turn = side * 0.008
-	next.pitch = luck.randf_range(0.12, 0.35)
+	var at: Vector3 = subject.global_position
+	var way: Vector3 = from - at
+	if way.length() > subject.look.radius:
+		way = way.normalized()
+		next.yaw = atan2(-way.x, -way.z) - atan2(-at.x, -at.z) + side * 0.42
+		next.pitch = clampf(asin(-way.y) + 0.14, -0.6, 0.6)
+	else:
+		next.yaw = side * luck.randf_range(0.7, 1.4)
+		next.pitch = 0.2
+	next.turn = side * 0.005
 	next.distance = maxf(subject.look.radius * 9.0, 1.3)
 	next.seconds = seconds_until + 22.0
 	next.fov = 36.0
@@ -483,7 +491,7 @@ func _at_screen(point: Vector2) -> GlobeView:
 	for globe: GlobeView in system.globes():
 		if is_position_behind(globe.global_position):
 			continue
-		var size: float = globe.look.radius / maxf(position.distance_to(globe.global_position) * pixel_angle(), 1e-6)
+		var size: float = globe.size() / maxf(position.distance_to(globe.global_position) * pixel_angle(), 1e-6)
 		var allowed: float = maxf(size, 30.0) # a fingertip
 		var miss: float = unproject_position(globe.global_position).distance_to(point) / allowed
 		if miss < best_miss:

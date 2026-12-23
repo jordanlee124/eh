@@ -95,5 +95,7 @@ func _bake(job: Dictionary, layer: int) -> Texture2D:
 	await RenderingServer.frame_post_draw
 	var image: Image = board.get_texture().get_image()
 	board.queue_free()
+	if image == null: # running with no screen, as the tests do
+		return PlaceholderTexture2D.new()
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
