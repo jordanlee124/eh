@@ -14,7 +14,9 @@ const KINDS: Array[String] = [
 	"life_begins", "air_clears", "life_moves_ashore", "animals_appear", "life_dies_back",
 	"life_recovers", "life_ends", "ice_advances", "ice_retreats", "lava_floods",
 	"great_storm", "dust_storm", "shield_fails", "life_let_in",
-	"species_appears", "species_changes", "species_lost",
+	"species_appears", "species_changes", "species_moves", "species_turns", "species_pairs",
+	"species_endures", "species_vanishes", "species_returns", "species_spreads", "species_dwindles",
+	"species_ends",
 ]
 
 ## Entries are numbered from 0 in order, so id is also the index in Chronicle.entries.

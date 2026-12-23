@@ -33,6 +33,7 @@ var comets: Array[Comet] = []
 var belts: Array[Belt] = []
 ## Creatures worth naming, living ones only, ordered by id.
 var species: Array[Species] = []
+var wildlife: Wildlife = Wildlife.new()
 var chronicle: Chronicle = Chronicle.new()
 var nudges: Array[Nudge] = []
 ## Names the player chose, by body id. No rule reads them.
@@ -182,12 +183,21 @@ func worlds() -> Array[Planet]:
 	return found
 
 
-func species_of(planet_id: int) -> Array[Species]:
+## The creatures known to live there now. Those nobody has seen for ages are left out unless asked for.
+func species_of(planet_id: int, hidden_too: bool = false) -> Array[Species]:
 	var found: Array[Species] = []
 	for one: Species in species:
-		if one.planet_id == planet_id:
+		if one.planet_id == planet_id and (hidden_too or not one.hidden):
 			found.append(one)
 	return found
+
+
+## Null when it has died out, or was never a creature.
+func find_species(id: int) -> Species:
+	for one: Species in species:
+		if one.id == id:
+			return one
+	return null
 
 
 func moons_of(planet_id: int) -> Array[Moon]:
@@ -253,7 +263,7 @@ func add_body(one: CelestialBody) -> void:
 ## Gives it an id and a name. Leave removing it to SpeciesRule, which also fills in its fate.
 func add_species(one: Species) -> void:
 	one.id = _take_id()
-	one.born_name = Namer.name_for(seed, one.id, born_names.values())
+	one.born_name = SpeciesNamer.name_for(seed, one, born_names.values())
 	born_names[one.id] = one.born_name
 	species.append(one)
 

@@ -7,7 +7,7 @@ const DIGESTS: Dictionary[int, Array] = {
 	5: ["322ab22046017fce93b6109291fab82e6f6e41f68231317da36c502bf2ecd5f8", "2463b99a7602cceb24dee172944f28a8c19f40325a436512f5da47590cefb115"],
 	7: ["f58c4d59e38072a48212857eedcfc40e13a6856371db48172bc58bae542809f3", "00e96106e24ae646eae706b93d8c791be049c4e3f82b075775ad912823cbcc4f"],
 }
-const NEW_ON_UNIVERSE: Array[String] = ["life_from", "species", "chosen_names"]
+const NEW_ON_UNIVERSE: Array[String] = ["life_from", "species", "wildlife", "chosen_names"]
 const NEW_ON_PLANET: Array[String] = ["haze", "oxygen", "clouds", "weather", "magnetism", "warmth", "biosphere"]
 
 var _failures: int = 0
