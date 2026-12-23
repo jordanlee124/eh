@@ -3,7 +3,7 @@
 class_name Universe
 extends Stateful
 
-const RULES_VERSION: int = 1
+const RULES_VERSION: int = 2
 const NUDGE_FROM_STEP: int = 360
 
 ## One step has passed. Sent after the signals for whatever happened in it.
@@ -21,6 +21,8 @@ var seed: int = 0
 ## The first universe always gets a yellow star.
 var first: bool = true
 var rules_version: int = RULES_VERSION
+## The step from which worlds may live. -1 in a universe begun under the first rules, until let_life_in.
+var life_from: int = -1
 var clock: Clock = Clock.new()
 var star: Star = Star.new()
 var disc: Disc = Disc.new()
@@ -29,6 +31,8 @@ var planets: Array[Planet] = []
 var moons: Array[Moon] = []
 var comets: Array[Comet] = []
 var belts: Array[Belt] = []
+## Creatures worth naming, living ones only, ordered by id.
+var species: Array[Species] = []
 var chronicle: Chronicle = Chronicle.new()
 var nudges: Array[Nudge] = []
 ## Names the player chose, by body id. No rule reads them.
@@ -47,21 +51,23 @@ var plan: BirthPlan = BirthPlan.new()
 
 var _quiet: bool = false
 var _by_id: Dictionary[int, CelestialBody] = {}
-var _rules: Array[Rule] = [StarRule.new(), BirthRule.new(), CourseRule.new(), WorldRule.new()]
+var _rules: Array[Rule] = [StarRule.new(), BirthRule.new(), CourseRule.new(), WorldRule.new(),
+	ClimateRule.new(), LifeRule.new(), SpeciesRule.new()]
 
 
-static func begin(from_seed: int, is_first: bool = true) -> Universe:
+static func begin(from_seed: int, is_first: bool = true, life_from_step: int = 0) -> Universe:
 	var universe: Universe = Universe.new()
 	universe.seed = from_seed
 	universe.first = is_first
+	universe.life_from = life_from_step
 	universe.dice.state = from_seed
 	universe.plan.draw_up(universe)
 	return universe
 
 
 ## Builds a universe again from the little that defines it.
-static func replay(from_seed: int, is_first: bool, sent: Array[Nudge], to_step: int) -> Universe:
-	var universe: Universe = begin(from_seed, is_first)
+static func replay(from_seed: int, is_first: bool, sent: Array[Nudge], to_step: int, life_from_step: int = 0) -> Universe:
+	var universe: Universe = begin(from_seed, is_first, life_from_step)
 	for nudge: Nudge in sent:
 		universe.nudges.append(nudge)
 	universe.jump(to_step)
@@ -82,11 +88,14 @@ func step() -> void:
 		return
 	var before: Clock.Era = clock.era()
 	clock.step += 1
+	if clock.step == life_from and life_from > 0:
+		record("life_let_in", 3, [star.id])
 	for nudge: Nudge in nudges:
 		if nudge.step == clock.step:
 			CourseRule.send_comet(self, nudge.target_id, true)
 	for rule: Rule in _rules:
-		rule.step(self)
+		if has_life() or not rule is LivingRule:
+			rule.step(self)
 	director.step(self)
 	if _quiet:
 		return
@@ -132,6 +141,19 @@ func send(nudge: Nudge) -> bool:
 	return true
 
 
+## True once the rules of climate and life run here.
+func has_life() -> bool:
+	return life_from >= 0 and clock.step >= life_from
+
+
+## Lets an older universe follow the newer rules, from the next step on. Nothing already recorded changes.
+## Only ever on the player's word.
+func let_life_in() -> void:
+	if life_from < 0 and not clock.is_waiting():
+		life_from = clock.step + 1
+		rules_version = RULES_VERSION
+
+
 ## An empty name brings back the one it was born with.
 func rename(body_id: int, new_name: String) -> void:
 	if new_name.strip_edges().is_empty():
@@ -157,6 +179,14 @@ func worlds() -> Array[Planet]:
 	for planet: Planet in planets:
 		if planet.is_world:
 			found.append(planet)
+	return found
+
+
+func species_of(planet_id: int) -> Array[Species]:
+	var found: Array[Species] = []
+	for one: Species in species:
+		if one.planet_id == planet_id:
+			found.append(one)
 	return found
 
 
@@ -220,6 +250,14 @@ func add_body(one: CelestialBody) -> void:
 		body_added.emit(one)
 
 
+## Gives it an id and a name. Leave removing it to SpeciesRule, which also fills in its fate.
+func add_species(one: Species) -> void:
+	one.id = _take_id()
+	one.born_name = Namer.name_for(seed, one.id, born_names.values())
+	born_names[one.id] = one.born_name
+	species.append(one)
+
+
 func add_belt(belt: Belt) -> void:
 	belt.id = _take_id()
 	belt.look_seed = Dice.new(seed ^ (belt.id * 7919)).roll() & 0x7FFFFFFF
@@ -281,12 +319,13 @@ func save_state() -> Dictionary:
 	state["comets"] = _saved(comets)
 	state["belts"] = _saved(belts)
 	state["nudges"] = _saved(nudges)
+	state["species"] = _saved(species)
 	return state
 
 
 func load_state(state: Dictionary) -> void:
 	var rest: Dictionary = state.duplicate()
-	for list: String in ["planets", "moons", "comets", "belts", "nudges"]:
+	for list: String in ["planets", "moons", "comets", "belts", "nudges", "species"]:
 		rest.erase(list)
 	super(rest)
 	_by_id = {star.id: star}
@@ -295,6 +334,7 @@ func load_state(state: Dictionary) -> void:
 	comets.clear()
 	belts.clear()
 	nudges.clear()
+	species.clear()
 	for one: Dictionary in state["planets"]:
 		planets.append(_loaded(Planet.new(), one))
 	for one: Dictionary in state["moons"]:
@@ -305,6 +345,8 @@ func load_state(state: Dictionary) -> void:
 		belts.append(_loaded(Belt.new(), one))
 	for one: Dictionary in state["nudges"]:
 		nudges.append(_loaded(Nudge.new(), one))
+	for one: Dictionary in state.get("species", []):
+		species.append(_loaded(Species.new(), one))
 
 
 ## Two universes with the same digest are the same in every detail but the player's names.
